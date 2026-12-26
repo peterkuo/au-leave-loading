@@ -1,0 +1,53 @@
+# au-leave-loading 接手紀錄
+
+## 專案定位與地區標記
+- **產品名稱**：AU Annual Leave & Loading（澳洲年假與 17.5% Leave Loading）
+- **Slug / 預定 Repo**：`au-leave-loading` / `peterkuo/au-leave-loading`
+- **地區分類**：**(A) 類硬法規／硬格式地區限定 App**，ISO 3166-1 alpha-2 地區代碼：**`AU`**（公開清單 `webApps` 標記 `data-region="AU"`）。
+- **語系政策**：依第二期產線規格，產品內文 UI 支援 `en`（其餘首選語系自動回退 `en`）；`tools/directory-names.json` 已填齊全 18 語系簡短名稱並附澳洲地區標示。
+- **目前版本**：`v001 · Beta`（`version.js` 為 `v001`，頁首純文字低調顯示 `v001 · Beta by TaiOne`）。
+
+## 預覽編號與離線單檔
+- 已執行 `node tools/icons.mjs` 產生圖示、`node tools/prepare-preview.mjs` 確認 `v001` 並建置零 CDN 單檔 `offline.html`。
+- `offline.html` 僅保留 `#moreApps`（`https://peterkuo.github.io/webApps/`）與 `#feedback`（`https://peterkuo.github.io/webApps/feedback/`）精確白名單連結，含完整 MIT License。
+- `#share` 依 R053 置於「？」說明彈窗頂端，`#moreApps` 置於「？」說明彈窗底部（主頁無外連與分享按鈕）。
+
+## 本機預覽、測試與發布指令
+```sh
+node tools/icons.mjs
+node tools/prepare-preview.mjs
+node --test tools/verify.mjs
+node tools/preview.mjs
+```
+共用庫品質閘門：
+```sh
+node C:\projects\webApp\webapp-kit\tools\stability-lint.mjs au-leave-loading --strict
+node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs au-leave-loading
+```
+
+## GitHub 儲存庫、Pages 與公開目錄狀態
+- **目前狀態**：**已完成本機開發、全項驗收與乾淨 `main` 提交，待 GH 發布員統一建倉、推送、啟用 Pages 與投遞 `directory-queue`**（依 GH 單線發布解耦規範，本開發對話未執行 `gh repo create` 或 `git push`）。
+- **預定 GitHub 儲存庫**：`https://github.com/peterkuo/au-leave-loading`（Public，主分支 `main`）
+- **預定 Pages 正式網址**：`https://peterkuo.github.io/au-leave-loading/`（`main` `/` 根目錄部署，公開清單標記 `data-region="AU"`、`Beta`）
+- **Local 測試清單**：已透過 `catalog.mjs --add au-leave-loading "AU Annual Leave & Loading"` 登記。
+
+## 已測項目與結果
+- `node tools/icons.mjs`：PASS（產出 180 / 192 / 512 PNG 圖示）
+- `node tools/prepare-preview.mjs`：PASS（`Preview v001`，同步產出 `offline.html`）
+- `node --test tools/verify.mjs`：19/19 PASS（含 `calc.js` Fair Work NES 4/5 週累積、17.5% loading、12% SG OTE vs 加班費補償豁免、離職 s.90(2) 與 0% SG 邊界測試、`en` 語系回退、18 語系 `directory-names.json`、雙導流白名單與 SW 一致性）
+- `node C:\projects\webApp\webapp-kit\tools\stability-lint.mjs au-leave-loading --strict`：PASS（0 error, 0 warn）
+- `node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs au-leave-loading`（於 `concurrency-gate.mjs` 槽位保護下執行）：PASS（5/5 gates）
+- 無頭 Edge 互動與 Hit-Test（`1280x800` 與 `390x844`、`file://offline.html`、在職／離職切換、年資累積切換、Reset+Undo、`?` 彈窗 `#share` 與 `#moreApps`）：ALL PASS（0 溢位、0 遮擋、手機按鈕全數 ≥ 44×44px）
+
+## 免責與 2025–2026 法規常數依據
+- 主畫面結果區與「？」說明頁均明示僅供本機試算參考，非正式法律／稅務／財務意見。
+- 法規依據：
+  - Fair Work Act 2009 s.87（NES 標準全職／兼職每年 4 週有薪年假、連續輪班 5 週、臨時工 0 週）
+  - Fair Work Act 2009 s.90(2)（離職未休年假結算須比照休假時給付，含 17.5% Leave Loading）
+  - ATO 2025–2026 Superannuation Guarantee（2025 年 7 月 1 日起 **12.0% SG**）與 SGR 2009/2（在職休假時 17.5% Loading 原則屬 OTE 須計提 12% 退休金，除非書面證據可證明為補償未加班損失；離職一次結算之未休年假與 Loading 不屬 OTE，免計提 SG）
+  - 歷史 `$320` 免稅迷思澄清：舊制每年 $320 Leave Loading 免稅額已於 **2012 年 7 月 1 日**廢除，現行全額均為應稅薪資所得（適用 PAYG 扣繳）。
+
+## 已知限制與下一步
+- 本試算為稅前（Gross）與退休金（SG）估算，未內建個別員工邊際稅率或離職原因（自願離職 vs 資遣 Lump Sum A）之 Schedule 7 PAYG 預扣稅額。
+- 待「GH 發布員」建倉、推送、啟用 Pages 與投遞 `directory-queue`（帶 `data-region="AU"` 與 `Beta` 標籤）。
+- 日後轉正（移除 `Beta`）前須補齊 5 角色黑盒假人驗貨（Persona QA）與實機 Safari / Chrome 安裝測試。

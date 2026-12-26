@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="AU Annual Leave &amp; 17.5% Leave Loading Calculator — Fair Work NES 4-week accrual, 17.5% loading, ATO 12% SG OTE rules, and unused leave termination payout (s.90(2)).">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AU Annual Leave &amp; Loading">
+  <meta property="og:description" content="Calculate Australian Fair Work NES annual leave accrual, 17.5% leave loading, 12% SG OTE super treatment, and termination payouts offline.">
+  <title>AU Annual Leave &amp; Loading</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle">AU Annual Leave &amp; Loading</strong>
+          <span class="region-badge" data-text="regionBadge">AU Only</span>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help &amp; Rules" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <section class="card hero-card" aria-live="polite">
+      <div class="hero-head">
+        <span id="heroLabel" class="label" data-text="heroLabelLeave">Gross leave pay (while employed)</span>
+        <span id="statusPill" class="status-pill" data-status="leave">17.5% Loading · OTE 12% Super</span>
+      </div>
+      <div class="hero-metric">
+        <output id="heroGrossValue" dir="ltr">$0.00</output>
+        <span id="heroHoursSummary" class="sub-metric num">76.0 hrs · 10.0 days (2.0 wks)</span>
+      </div>
+      <div class="hero-foot">
+        <span id="heroSuperLine" class="muted num"></span>
+        <span id="accrualRateNote" class="muted num"></span>
+      </div>
+    </section>
+
+    <section class="card controls-card">
+      <div class="field">
+        <span class="label" data-text="scenarioLabel">Payout scenario</span>
+        <div class="mode-row" role="group">
+          <button type="button" class="mode-btn" data-payout="leave">
+            <strong data-text="modeLeave">Taking Annual Leave</strong>
+            <small data-text="modeLeaveSub">Employed · 12% SG applies</small>
+          </button>
+          <button type="button" class="mode-btn" data-payout="termination">
+            <strong data-text="modeTerm">Termination Payout</strong>
+            <small data-text="modeTermSub">FWA s.90(2) · 0% SG (Non-OTE)</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="num-grid">
+        <div class="field">
+          <label for="hourlyRate" class="label" data-text="rateLabel">Base hourly rate (AUD)</label>
+          <div class="stepper">
+            <button id="rateDown" type="button" aria-label="-$1">−$1</button>
+            <input id="hourlyRate" type="number" inputmode="decimal" min="1" max="500" step="0.5" value="35">
+            <button id="rateUp" type="button" aria-label="+$1">+$1</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="weeklyHours" class="label" data-text="weeklyHoursLabel">Ordinary hours / week</label>
+          <div class="stepper">
+            <button id="weeklyDown" type="button" aria-label="-2h">−2h</button>
+            <input id="weeklyHours" type="number" inputmode="decimal" min="1" max="60" step="0.5" value="38">
+            <button id="weeklyUp" type="button" aria-label="+2h">+2h</button>
+          </div>
+          <div class="pill-row" role="group" aria-label="Weekly hours presets">
+            <button type="button" class="pill-sm" data-weekly="38">38h FT</button>
+            <button type="button" class="pill-sm" data-weekly="30">30h PT</button>
+            <button type="button" class="pill-sm" data-weekly="20">20h PT</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label" data-text="inputModeLabel">Leave hours source</span>
+        <div class="seg-pair" role="group">
+          <button type="button" class="seg-btn" data-input-mode="balance" data-text="inputBalance">Direct leave balance (hrs)</button>
+          <button type="button" class="seg-btn" data-input-mode="tenure" data-text="inputTenure">Estimate from tenure (NES)</button>
+        </div>
+      </div>
+
+      <div id="balanceGroup" class="field">
+        <label for="balanceHours" class="label" data-text="balanceLabel">Leave hours to calculate</label>
+        <div class="stepper">
+          <button id="balanceDown" type="button" aria-label="-7.6h">−7.6h</button>
+          <input id="balanceHours" type="number" inputmode="decimal" min="0" max="2000" step="0.5" value="76">
+          <button id="balanceUp" type="button" aria-label="+7.6h">+7.6h</button>
+        </div>
+        <input id="balanceRange" type="range" min="0" max="304" step="1" value="76" aria-label="Leave hours slider">
+      </div>
+
+      <div id="tenureGroup" class="tenure-box" hidden>
+        <div class="field">
+          <span class="label" data-text="entitlementLabel">NES annual entitlement</span>
+          <div class="seg-pair" role="group">
+            <button type="button" class="seg-btn" data-entitlement="4w" data-text="ent4w">4 wks (Standard FT/PT)</button>
+            <button type="button" class="seg-btn" data-entitlement="5w" data-text="ent5w">5 wks (Shiftworker)</button>
+          </div>
+        </div>
+        <div class="num-grid">
+          <div class="field">
+            <label for="monthsWorked" class="label" data-text="monthsLabel">Months of continuous service</label>
+            <div class="stepper">
+              <button id="monthsDown" type="button" aria-label="-1m">−1m</button>
+              <input id="monthsWorked" type="number" inputmode="decimal" min="0" max="240" step="0.5" value="12">
+              <button id="monthsUp" type="button" aria-label="+1m">+1m</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="leaveTaken" class="label" data-text="takenLabel">Leave already taken (hrs)</label>
+            <div class="stepper">
+              <button id="takenDown" type="button" aria-label="-7.6h">−7.6h</button>
+              <input id="leaveTaken" type="number" inputmode="decimal" min="0" max="2000" step="0.5" value="0">
+              <button id="takenUp" type="button" aria-label="+7.6h">+7.6h</button>
+            </div>
+          </div>
+        </div>
+        <small id="accruedReadout" class="muted num"></small>
+      </div>
+
+      <div class="num-grid">
+        <div class="field">
+          <span class="label" data-text="loadingRuleLabel">Leave loading rate</span>
+          <div class="seg-pair" role="group">
+            <button type="button" class="seg-btn" data-loading="award175" data-text="loadingAward">17.5% Award Loading</button>
+            <button type="button" class="seg-btn" data-loading="none" data-text="loadingNone">0% (Award-free / All-in salary)</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="superRuleLabel">Leave loading super (ATO OTE)</span>
+          <div id="superControls" class="seg-pair" role="group">
+            <button type="button" class="seg-btn" data-super="ote" data-text="superOte">OTE default (12% SG on loading)</button>
+            <button type="button" class="seg-btn" data-super="overtime_exempt" data-text="superExempt">Overtime-offset (0% SG on loading)</button>
+          </div>
+          <small id="superTermNote" class="muted" hidden data-text="superTermLocked"></small>
+        </div>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2 class="chart-title" data-text="chartTitle">Employed Leave vs Termination Payout</h2>
+        <div class="legend" dir="ltr">
+          <span class="leg-item"><i class="swatch swatch-base"></i><span data-text="legendBase">Base pay</span></span>
+          <span class="leg-item"><i class="swatch swatch-load"></i><span data-text="legendLoading">+17.5% Loading</span></span>
+          <span class="leg-item"><i class="swatch swatch-super"></i><span data-text="legendSuper">+12% Super (SG)</span></span>
+        </div>
+      </div>
+
+      <div class="svg-wrap">
+        <svg id="compareSvg" viewBox="0 0 640 144" role="img" aria-label="Employed leave versus termination payout comparison chart"></svg>
+      </div>
+
+      <div class="breakdown-grid">
+        <div class="bd-cell">
+          <span data-text="bdHours">Leave hours</span>
+          <strong id="bdHours" class="num" dir="ltr">0.0 h</strong>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdBase">Base leave pay</span>
+          <strong id="bdBase" class="num" dir="ltr">$0.00</strong>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdLoading">17.5% Loading</span>
+          <strong id="bdLoading" class="num" dir="ltr">$0.00</strong>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdSuper">Super (12% SG)</span>
+          <strong id="bdSuper" class="num accent-text" dir="ltr">$0.00</strong>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button id="copySummary" type="button" class="btn-secondary">
+          <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span data-text="copySummary">Copy summary</span>
+        </button>
+        <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+      </div>
+      <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort"></p>
+    </section>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help &amp; Rules</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <button id="share" type="button" class="btn-share">
+      <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+      <span data-text="share">Share this calculator</span>
+    </button>
+
+    <section class="help-section">
+      <h3 data-text="rulesHeading">2025–2026 Official Constants &amp; $320 / OTE Rules</h3>
+      <ul class="rules-list">
+        <li data-text="rulesList1"></li>
+        <li data-text="rulesList2"></li>
+        <li data-text="rulesList3"></li>
+        <li data-text="rulesList4"></li>
+      </ul>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region &amp; Disclaimer</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="au-leave-loading.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=au-leave-loading&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
+</body>
+</html>
