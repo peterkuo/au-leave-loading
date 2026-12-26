@@ -51,3 +51,11 @@ node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs au-leave-loading
 - 本試算為稅前（Gross）與退休金（SG）估算，未內建個別員工邊際稅率或離職原因（自願離職 vs 資遣 Lump Sum A）之 Schedule 7 PAYG 預扣稅額。
 - 待「GH 發布員」建倉、推送、啟用 Pages 與投遞 `directory-queue`（帶 `data-region="AU"` 與 `Beta` 標籤）。
 - 日後轉正（移除 `Beta`）前須補齊 5 角色黑盒假人驗貨（Persona QA）與實機 Safari / Chrome 安裝測試。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T18:58:44.897Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/au-leave-loading（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/au-leave-loading/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs au-leave-loading --sync --queue` 投遞至 `webApps` 待合批收錄。
