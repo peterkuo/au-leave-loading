@@ -1,0 +1,1640 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="AU Annual Leave &amp; 17.5% Leave Loading Calculator — Fair Work NES 4-week accrual, 17.5% loading, ATO 12% SG OTE rules, and unused leave termination payout (s.90(2)).">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AU Annual Leave &amp; Loading">
+  <meta property="og:description" content="Calculate Australian Fair Work NES annual leave accrual, 17.5% leave loading, 12% SG OTE super treatment, and termination payouts offline.">
+  <title>AU Annual Leave &amp; Loading</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --ink: #252f28;
+  --muted: #5b665e;
+  --accent: #2f5746;
+  --accent-soft: #e6eee9;
+  --warn: #9a5b13;
+  --warn-soft: #fbf2e1;
+  --gold: #d9a441;
+  --super: #4e806a;
+  --line: #e2e0d5;
+  --soft: #ebe8dd;
+  --radius: 14px;
+  --tap-min: 44px;
+  font: 100%/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+* { box-sizing: border-box }
+
+/* Keep the backdrop full-bleed and the header below the upper blur. */
+:root { --top-gap: 40px }
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(40px, 6svh, 72px) }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 28px }
+}
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+}
+
+main {
+  width: min(100%, 48rem);
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.title-row strong {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.region-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.ver-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  user-select: text;
+}
+
+.beta-tag { color: var(--muted); font-weight: 500 }
+.byline { color: var(--muted); opacity: 0.85 }
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+button, select, input[type="number"], #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font: inherit;
+  border: 0;
+  border-radius: 11px;
+  background: var(--soft);
+  color: inherit;
+  padding: 8px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: none;
+  white-space: nowrap;
+  font-size: 0.94rem;
+}
+
+button:active { filter: brightness(0.92) }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hero-card { gap: 10px }
+
+.hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.status-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.status-pill[data-status="term"],
+.status-pill[data-status="exempt"] { background: var(--warn-soft); color: var(--warn) }
+.status-pill[data-status="noload"] { background: var(--soft); color: var(--muted) }
+
+.hero-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#heroGrossValue {
+  font-size: clamp(2.05rem, 7vw, 2.9rem);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.sub-metric {
+  font-size: 0.92rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.num { font-variant-numeric: tabular-nums }
+.muted { color: var(--muted); font-size: 0.84rem }
+.accent-text { color: var(--accent) }
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  align-content: start;
+}
+
+.mode-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 10px;
+  min-height: 52px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  text-align: center;
+}
+
+.mode-btn strong { font-size: 0.9rem; line-height: 1.25 }
+.mode-btn small { font-size: 0.74rem; color: var(--muted); line-height: 1.2 }
+
+.mode-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.mode-btn[aria-pressed="true"] small { color: #e6eee9 }
+
+.seg-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.seg-btn {
+  font-size: 0.83rem;
+  font-weight: 600;
+  padding: 8px 10px;
+  min-height: 44px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  line-height: 1.25;
+}
+
+.seg-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.pill-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pill-sm {
+  flex: 1 1 0;
+  min-width: 60px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.pill-sm[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.num-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.stepper button {
+  min-width: 52px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  background: var(--soft);
+}
+
+.stepper input[type="number"] {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  cursor: text;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.tenure-box {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.tenure-box[hidden], #balanceGroup[hidden], #superControls[hidden], #superTermNote[hidden] { display: none }
+
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chart-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.legend {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.swatch-base { background: var(--accent) }
+.swatch-load { background: var(--gold) }
+.swatch-super { background: var(--super) }
+
+.svg-wrap {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+#compareSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bd-cell {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 2px;
+}
+
+.bd-cell span {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.bd-cell strong {
+  font-size: 0.92rem;
+}
+
+.action-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.btn-secondary {
+  flex: 1 1 12rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  padding: 8px 14px;
+}
+
+.btn-ico {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+@media (max-width: 600px) {
+  .mode-row { grid-template-columns: 1fr }
+  .seg-pair { grid-template-columns: 1fr }
+  .num-grid { grid-template-columns: 1fr }
+  .breakdown-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+
+/* Help dialog & template update/history/footer rules */
+dialog {
+  color: inherit;
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: #262d294d }
+dialog form { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+h2 { margin: 0 }
+h3 { margin: 1rem 0 .25rem; font-size: 1rem }
+p { margin-top: .25rem }
+
+.btn-share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: .75rem;
+  font-weight: 600;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.help-section {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rules-list {
+  margin: 6px 0 4px;
+  padding-inline-start: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+#offline { display: block; margin-top: 1rem; text-align: center; text-decoration: none }
+footer { border-top: 1px solid #d3d3c9; margin-top: 1.5rem; padding-top: 1rem; font-size: .92rem }
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem }
+.footer-links a { min-height: 44px; display: inline-flex; align-items: center }
+footer a, summary { color: var(--accent); cursor: pointer }
+pre { white-space: pre-wrap; overflow-wrap: anywhere }
+
+#update[hidden] { display: none }
+#update { max-width: 100%; padding: 8px 12px; border-radius: 10px; background: var(--soft); overflow-wrap: anywhere; margin-top: 12px }
+#update:disabled { opacity: .6 }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: .94rem }
+#offline { overflow-wrap: anywhere }
+
+#versions { margin-block: 1rem; border-block: 1px solid var(--line, #d3d3c9); overflow-wrap: anywhere }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer }
+#versions[open] { padding-bottom: 10px }
+#versions p { margin: 6px 0 12px; font-size: .94rem; line-height: 1.5 }
+.current-version { font-weight: 600 }
+#pastVersions { list-style: none; padding: 0; margin: 0 }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line, #d3d3c9); flex-wrap: wrap }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums }
+#pastVersions time { display: block; font-weight: 400; font-size: .85rem; color: var(--muted) }
+#pastVersions a, #allVersions { display: flex; align-items: center; justify-content: center; font: inherit; color: inherit; background: var(--soft); text-decoration: none; padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100% }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer }
+#versions [hidden] { display: none }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px }
+#pastVersions a:active { opacity: .72 }
+
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: .92rem;
+  max-width: min(92vw, 26rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  box-shadow: 0 6px 20px #0003;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+#toast:popover-open, #toast.show { opacity: 1 }
+#toast.has-action { pointer-events: auto }
+#undoBtn[hidden] { display: none }
+#undoBtn {
+  min-width: auto;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle">AU Annual Leave &amp; Loading</strong>
+          <span class="region-badge" data-text="regionBadge">AU Only</span>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help &amp; Rules" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <section class="card hero-card" aria-live="polite">
+      <div class="hero-head">
+        <span id="heroLabel" class="label" data-text="heroLabelLeave">Gross leave pay (while employed)</span>
+        <span id="statusPill" class="status-pill" data-status="leave">17.5% Loading · OTE 12% Super</span>
+      </div>
+      <div class="hero-metric">
+        <output id="heroGrossValue" dir="ltr">$0.00</output>
+        <span id="heroHoursSummary" class="sub-metric num">76.0 hrs · 10.0 days (2.0 wks)</span>
+      </div>
+      <div class="hero-foot">
+        <span id="heroSuperLine" class="muted num"></span>
+        <span id="accrualRateNote" class="muted num"></span>
+      </div>
+    </section>
+
+    <section class="card controls-card">
+      <div class="field">
+        <span class="label" data-text="scenarioLabel">Payout scenario</span>
+        <div class="mode-row" role="group">
+          <button type="button" class="mode-btn" data-payout="leave">
+            <strong data-text="modeLeave">Taking Annual Leave</strong>
+            <small data-text="modeLeaveSub">Employed · 12% SG applies</small>
+          </button>
+          <button type="button" class="mode-btn" data-payout="termination">
+            <strong data-text="modeTerm">Termination Payout</strong>
+            <small data-text="modeTermSub">FWA s.90(2) · 0% SG (Non-OTE)</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="num-grid">
+        <div class="field">
+          <label for="hourlyRate" class="label" data-text="rateLabel">Base hourly rate (AUD)</label>
+          <div class="stepper">
+            <button id="rateDown" type="button" aria-label="-$1">−$1</button>
+            <input id="hourlyRate" type="number" inputmode="decimal" min="1" max="500" step="0.5" value="35">
+            <button id="rateUp" type="button" aria-label="+$1">+$1</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="weeklyHours" class="label" data-text="weeklyHoursLabel">Ordinary hours / week</label>
+          <div class="stepper">
+            <button id="weeklyDown" type="button" aria-label="-2h">−2h</button>
+            <input id="weeklyHours" type="number" inputmode="decimal" min="1" max="60" step="0.5" value="38">
+            <button id="weeklyUp" type="button" aria-label="+2h">+2h</button>
+          </div>
+          <div class="pill-row" role="group" aria-label="Weekly hours presets">
+            <button type="button" class="pill-sm" data-weekly="38">38h FT</button>
+            <button type="button" class="pill-sm" data-weekly="30">30h PT</button>
+            <button type="button" class="pill-sm" data-weekly="20">20h PT</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label" data-text="inputModeLabel">Leave hours source</span>
+        <div class="seg-pair" role="group">
+          <button type="button" class="seg-btn" data-input-mode="balance" data-text="inputBalance">Direct leave balance (hrs)</button>
+          <button type="button" class="seg-btn" data-input-mode="tenure" data-text="inputTenure">Estimate from tenure (NES)</button>
+        </div>
+      </div>
+
+      <div id="balanceGroup" class="field">
+        <label for="balanceHours" class="label" data-text="balanceLabel">Leave hours to calculate</label>
+        <div class="stepper">
+          <button id="balanceDown" type="button" aria-label="-7.6h">−7.6h</button>
+          <input id="balanceHours" type="number" inputmode="decimal" min="0" max="2000" step="0.5" value="76">
+          <button id="balanceUp" type="button" aria-label="+7.6h">+7.6h</button>
+        </div>
+        <input id="balanceRange" type="range" min="0" max="304" step="1" value="76" aria-label="Leave hours slider">
+      </div>
+
+      <div id="tenureGroup" class="tenure-box" hidden>
+        <div class="field">
+          <span class="label" data-text="entitlementLabel">NES annual entitlement</span>
+          <div class="seg-pair" role="group">
+            <button type="button" class="seg-btn" data-entitlement="4w" data-text="ent4w">4 wks (Standard FT/PT)</button>
+            <button type="button" class="seg-btn" data-entitlement="5w" data-text="ent5w">5 wks (Shiftworker)</button>
+          </div>
+        </div>
+        <div class="num-grid">
+          <div class="field">
+            <label for="monthsWorked" class="label" data-text="monthsLabel">Months of continuous service</label>
+            <div class="stepper">
+              <button id="monthsDown" type="button" aria-label="-1m">−1m</button>
+              <input id="monthsWorked" type="number" inputmode="decimal" min="0" max="240" step="0.5" value="12">
+              <button id="monthsUp" type="button" aria-label="+1m">+1m</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="leaveTaken" class="label" data-text="takenLabel">Leave already taken (hrs)</label>
+            <div class="stepper">
+              <button id="takenDown" type="button" aria-label="-7.6h">−7.6h</button>
+              <input id="leaveTaken" type="number" inputmode="decimal" min="0" max="2000" step="0.5" value="0">
+              <button id="takenUp" type="button" aria-label="+7.6h">+7.6h</button>
+            </div>
+          </div>
+        </div>
+        <small id="accruedReadout" class="muted num"></small>
+      </div>
+
+      <div class="num-grid">
+        <div class="field">
+          <span class="label" data-text="loadingRuleLabel">Leave loading rate</span>
+          <div class="seg-pair" role="group">
+            <button type="button" class="seg-btn" data-loading="award175" data-text="loadingAward">17.5% Award Loading</button>
+            <button type="button" class="seg-btn" data-loading="none" data-text="loadingNone">0% (Award-free / All-in salary)</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="superRuleLabel">Leave loading super (ATO OTE)</span>
+          <div id="superControls" class="seg-pair" role="group">
+            <button type="button" class="seg-btn" data-super="ote" data-text="superOte">OTE default (12% SG on loading)</button>
+            <button type="button" class="seg-btn" data-super="overtime_exempt" data-text="superExempt">Overtime-offset (0% SG on loading)</button>
+          </div>
+          <small id="superTermNote" class="muted" hidden data-text="superTermLocked"></small>
+        </div>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2 class="chart-title" data-text="chartTitle">Employed Leave vs Termination Payout</h2>
+        <div class="legend" dir="ltr">
+          <span class="leg-item"><i class="swatch swatch-base"></i><span data-text="legendBase">Base pay</span></span>
+          <span class="leg-item"><i class="swatch swatch-load"></i><span data-text="legendLoading">+17.5% Loading</span></span>
+          <span class="leg-item"><i class="swatch swatch-super"></i><span data-text="legendSuper">+12% Super (SG)</span></span>
+        </div>
+      </div>
+
+      <div class="svg-wrap">
+        <svg id="compareSvg" viewBox="0 0 640 144" role="img" aria-label="Employed leave versus termination payout comparison chart"></svg>
+      </div>
+
+      <div class="breakdown-grid">
+        <div class="bd-cell">
+          <span data-text="bdHours">Leave hours</span>
+          <strong id="bdHours" class="num" dir="ltr">0.0 h</strong>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdBase">Base leave pay</span>
+          <strong id="bdBase" class="num" dir="ltr">$0.00</strong>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdLoading">17.5% Loading</span>
+          <strong id="bdLoading" class="num" dir="ltr">$0.00</strong>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdSuper">Super (12% SG)</span>
+          <strong id="bdSuper" class="num accent-text" dir="ltr">$0.00</strong>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button id="copySummary" type="button" class="btn-secondary">
+          <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span data-text="copySummary">Copy summary</span>
+        </button>
+        <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+      </div>
+      <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort"></p>
+    </section>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help &amp; Rules</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <button id="share" type="button" class="btn-share">
+      <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+      <span data-text="share">Share this calculator</span>
+    </button>
+
+    <section class="help-section">
+      <h3 data-text="rulesHeading">2025–2026 Official Constants &amp; $320 / OTE Rules</h3>
+      <ul class="rules-list">
+        <li data-text="rulesList1"></li>
+        <li data-text="rulesList2"></li>
+        <li data-text="rulesList3"></li>
+        <li data-text="rulesList4"></li>
+      </ul>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region &amp; Disclaimer</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=au-leave-loading&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// (A)-class Australia-specific app (ISO 3166-1 alpha-2: AU): UI supports English (en).
+// Unsupported primary browser languages fall back to English per webapp-kit/languages.md.
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "AU Annual Leave & Loading",
+    "regionBadge": "AU Only",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help & Rules",
+    "close": "Close",
+    "share": "Share this calculator",
+    "shareCopied": "Link copied.",
+    "shareFailed": "Unable to share or copy the link.",
+    "heroLabelLeave": "Gross leave pay (while employed)",
+    "heroLabelTerm": "Gross termination payout (s.90(2))",
+    "pillLeaveOte": "17.5% Loading · OTE 12% Super",
+    "pillLeaveExempt": "17.5% Loading · Overtime-Offset Super",
+    "pillLeaveNoLoad": "No Loading · OTE 12% Super",
+    "pillTermLoad": "FWA s.90(2) Loading · 0% Super",
+    "pillTermNoLoad": "Base Payout · 0% Super (Non-OTE)",
+    "superLineLeave": "Employer super (12% SG): +{super} (Total value {total})",
+    "superLineTerm": "Termination super: $0.00 (Non-OTE · {diff} less super vs taking leave)",
+    "hoursDaysSummary": "{hours} hrs · {days} days ({weeks} wks)",
+    "accrualRateNote": "NES accrual: {annual} hrs/yr ({perWeek} hrs/wk)",
+    "scenarioLabel": "Payout scenario",
+    "modeLeave": "Taking Annual Leave",
+    "modeLeaveSub": "Employed · 12% SG applies",
+    "modeTerm": "Termination Payout",
+    "modeTermSub": "FWA s.90(2) · 0% SG (Non-OTE)",
+    "inputModeLabel": "Leave hours source",
+    "inputBalance": "Direct leave balance (hrs)",
+    "inputTenure": "Estimate from tenure (NES)",
+    "rateLabel": "Base hourly rate (AUD)",
+    "weeklyHoursLabel": "Ordinary hours / week",
+    "entitlementLabel": "NES annual entitlement",
+    "ent4w": "4 wks (Standard FT/PT)",
+    "ent5w": "5 wks (Shiftworker)",
+    "balanceLabel": "Leave hours to calculate",
+    "monthsLabel": "Months of continuous service",
+    "takenLabel": "Leave already taken (hrs)",
+    "accruedReadout": "Net accrued: {net} hrs (Gross {gross} − Taken {taken})",
+    "loadingRuleLabel": "Leave loading rate",
+    "loadingAward": "17.5% Award Loading",
+    "loadingNone": "0% (Award-free / All-in salary)",
+    "superRuleLabel": "Leave loading super (ATO OTE)",
+    "superOte": "OTE default (12% SG on loading)",
+    "superExempt": "Overtime-offset (0% SG on loading)",
+    "superTermLocked": "Termination lump-sum unused leave is excluded from OTE (0% SG on base & loading).",
+    "chartTitle": "Employed Leave vs Termination Payout",
+    "legendBase": "Base pay",
+    "legendLoading": "+17.5% Loading",
+    "legendSuper": "+12% Super (SG)",
+    "chartRowEmployed": "Take Leave (Employed)",
+    "chartRowTerm": "Termination (s.90(2))",
+    "chartNoSuper": "0% SG",
+    "bdHours": "Leave hours",
+    "bdBase": "Base leave pay",
+    "bdLoading": "17.5% Loading",
+    "bdSuper": "Super (12% SG)",
+    "copySummary": "Copy summary",
+    "reset": "Reset",
+    "copied": "Summary copied to clipboard.",
+    "copyFallback": "Copy failed. Please select and copy from screen.",
+    "resetDone": "Inputs reset.",
+    "undo": "Undo",
+    "disclaimerShort": "Local estimate only (AU Fair Work NES & ATO 2025–2026: 12% SG, $320 tax-free threshold abolished 2012). Not formal legal, tax, or financial advice.",
+    "rulesHeading": "2025–2026 Official Constants & $320 / OTE Rules",
+    "rulesList1": "Fair Work NES (s.87): Full-time/part-time employees accrue 4 weeks of paid annual leave per year pro-rata (5 weeks for NES continuous shiftworkers). Casuals accrue 0 weeks.",
+    "rulesList2": "17.5% Leave Loading & Termination (s.90(2)): If entitled to leave loading under a Modern Award/EA while employed, unused leave paid out on termination must also include 17.5% loading.",
+    "rulesList3": "Superannuation (12.0% SG from 1 July 2025) & OTE: Under ATO SGR 2009/2, leave loading taken while employed is OTE (12% SG payable) unless written award/policy evidence proves it compensates for lost overtime opportunity. Unused leave paid on termination is excluded from OTE (0% SG).",
+    "rulesList4": "Legacy $320 Tax-Free Myth: The historical $320/year tax-free concession on leave loading was abolished by the ATO on 1 July 2012. All annual leave loading is now fully taxable ordinary income (PAYG withholding applies).",
+    "regionHeading": "Applicable Region & Disclaimer",
+    "regionNotice": "Designed specifically for Australia (AU) Fair Work NES & ATO 2025–2026 payroll rules. All calculations run locally in your browser with zero data upload. Figures are pre-tax gross estimates and do not replace formal Fair Work, ATO, legal, tax, or financial advice.",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "moreApps": "More apps by TaiOne ↗",
+    "moreAppsAria": "More apps by TaiOne (opens in a new tab)",
+    "feedback": "Report issue / suggestion / wish",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "summaryTemplate": "AU Annual Leave & Loading ({mode})\nHours: {hours} hrs ({days} days @ ${rate}/hr, {weekly}h/wk)\nBase leave pay: {base}\nLeave loading ({loadPct}): {loading}\nTotal gross payout: {gross}\nSuperannuation (12% SG): {super}"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base] = String(tag).toLowerCase().replaceAll('_', '-').split('-');
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Fair Work NES & ATO 2025-2026 constants for Australia (AU)
+const SG_RATE = 0.12; // 12.0% Superannuation Guarantee from 1 July 2025
+const AWARD_LOADING_RATE = 0.175; // 17.5% Modern Award annual leave loading
+const WEEKS_STANDARD = 4; // Fair Work NES standard full-time / part-time
+const WEEKS_SHIFTWORKER = 5; // Fair Work NES 7-day continuous shiftworker
+
+function round2(n) {
+  return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+}
+
+function clamp(val, min, max, fallback) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function normalizeConfig(raw = {}) {
+  const payoutMode = raw.payoutMode === 'termination' ? 'termination' : 'leave';
+  const inputMode = raw.inputMode === 'tenure' ? 'tenure' : 'balance';
+  const leaveEntitlement = raw.leaveEntitlement === '5w' ? '5w' : '4w';
+  const loadingMode = raw.loadingMode === 'none' ? 'none' : 'award175';
+  const superTreatment = raw.superTreatment === 'overtime_exempt' ? 'overtime_exempt' : 'ote';
+
+  const weeklyHours = round2(clamp(raw.weeklyHours, 1, 60, 38));
+  const hourlyRate = round2(clamp(raw.hourlyRate, 1, 500, 35));
+  const balanceHours = round2(clamp(raw.balanceHours, 0, 2000, 76));
+  const monthsWorked = round2(clamp(raw.monthsWorked, 0, 240, 12));
+  const leaveTakenHours = round2(clamp(raw.leaveTakenHours, 0, 2000, 0));
+
+  return {
+    schemaVersion: 1,
+    payoutMode,
+    inputMode,
+    leaveEntitlement,
+    loadingMode,
+    superTreatment,
+    weeklyHours,
+    hourlyRate,
+    balanceHours,
+    monthsWorked,
+    leaveTakenHours
+  };
+}
+
+function computeLeaveSummary(raw = {}) {
+  const config = normalizeConfig(raw);
+  const weeksPerYear = config.leaveEntitlement === '5w' ? WEEKS_SHIFTWORKER : WEEKS_STANDARD;
+  const annualAccrualHours = round2(config.weeklyHours * weeksPerYear);
+  const accrualPerWeek = annualAccrualHours / 52;
+  const accrualPerMonth = annualAccrualHours / 12;
+
+  const accruedHoursGross = round2((config.monthsWorked / 12) * annualAccrualHours);
+  const netAccruedHours = round2(Math.max(0, accruedHoursGross - config.leaveTakenHours));
+  const effectiveHours = config.inputMode === 'tenure' ? netAccruedHours : config.balanceHours;
+
+  const dayHours = config.weeklyHours / 5;
+  const equivalentDays = dayHours > 0 ? effectiveHours / dayHours : 0;
+  const equivalentWeeks = config.weeklyHours > 0 ? effectiveHours / config.weeklyHours : 0;
+
+  const basePay = round2(effectiveHours * config.hourlyRate);
+  const loadingRate = config.loadingMode === 'award175' ? AWARD_LOADING_RATE : 0;
+  const loadingPay = round2(basePay * loadingRate);
+  const totalGross = round2(basePay + loadingPay);
+
+  // While employed (taking annual leave): base leave pay is OTE (12% SG).
+  // Under ATO SGR 2009/2, 17.5% leave loading is OTE unless demonstrably referable to lost overtime.
+  const superOnBaseEmployed = round2(basePay * SG_RATE);
+  const superOnLoadingEmployed = config.superTreatment === 'ote' ? round2(loadingPay * SG_RATE) : 0;
+  const superEmployed = round2(superOnBaseEmployed + superOnLoadingEmployed);
+  const totalPackageEmployed = round2(totalGross + superEmployed);
+
+  // On termination (FWA s.90(2)): 17.5% loading still applies if entitled while employed,
+  // but unused leave lump-sum payouts are excluded from OTE (0% Superannuation Guarantee).
+  const superTermination = 0;
+  const totalPackageTermination = totalGross;
+
+  const isLeaveMode = config.payoutMode === 'leave';
+  const activeSuper = isLeaveMode ? superEmployed : superTermination;
+  const activeSuperOnBase = isLeaveMode ? superOnBaseEmployed : 0;
+  const activeSuperOnLoading = isLeaveMode ? superOnLoadingEmployed : 0;
+  const activeTotalWithSuper = round2(totalGross + activeSuper);
+  const superDifference = round2(superEmployed - superTermination);
+
+  return {
+    config,
+    constants: {
+      sgRate: SG_RATE,
+      loadingRate,
+      weeksPerYear
+    },
+    accrual: {
+      annualAccrualHours,
+      accrualPerWeek,
+      accrualPerMonth,
+      accruedHoursGross,
+      netAccruedHours
+    },
+    effectiveHours,
+    dayHours,
+    equivalentDays,
+    equivalentWeeks,
+    basePay,
+    loadingPay,
+    totalGross,
+    employed: {
+      superOnBase: superOnBaseEmployed,
+      superOnLoading: superOnLoadingEmployed,
+      superTotal: superEmployed,
+      totalWithSuper: totalPackageEmployed
+    },
+    termination: {
+      superTotal: superTermination,
+      totalWithSuper: totalPackageTermination
+    },
+    activeSuper,
+    activeSuperOnBase,
+    activeSuperOnLoading,
+    activeTotalWithSuper,
+    superDifference
+  };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    SG_RATE,
+    AWARD_LOADING_RATE,
+    WEEKS_STANDARD,
+    WEEKS_SHIFTWORKER,
+    round2,
+    normalizeConfig,
+    computeLeaveSummary
+  };
+}
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const storageKey = 'au-leave-loading.language';
+const stateKey = 'au-leave-loading.state.v1';
+const language = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+const toastText = el('toastText');
+const undoBtn = el('undoBtn');
+
+const DEFAULT_STATE = Object.freeze({
+  schemaVersion: 1,
+  payoutMode: 'leave',
+  inputMode: 'balance',
+  leaveEntitlement: '4w',
+  loadingMode: 'award175',
+  superTreatment: 'ote',
+  weeklyHours: 38,
+  hourlyRate: 35,
+  balanceHours: 76,
+  monthsWorked: 12,
+  leaveTakenHours: 0
+});
+
+let state = loadState();
+let lastUndoSnapshot = null;
+let toastTimer = 0;
+
+function showToast(message, options = {}) {
+  if (!toast || !toastText) return;
+  const durationMs = options.durationMs ?? 1800;
+  clearTimeout(toastTimer);
+  toastText.textContent = String(message ?? '');
+  if (options.canUndo && undoBtn) {
+    undoBtn.hidden = false;
+    toast.classList.add('has-action');
+  } else if (undoBtn) {
+    undoBtn.hidden = true;
+    toast.classList.remove('has-action');
+  }
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show', 'has-action');
+    if (undoBtn) undoBtn.hidden = true;
+    if (typeof toast.hidePopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    }
+  }, durationMs);
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('archive:au-leave-loading:v001:' + stateKey);
+    if (!raw) return normalizeConfig(DEFAULT_STATE);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return normalizeConfig(DEFAULT_STATE);
+    return normalizeConfig(parsed);
+  } catch {
+    return normalizeConfig(DEFAULT_STATE);
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('archive:au-leave-loading:v001:' + stateKey, JSON.stringify({ ...state, schemaVersion: 1 }));
+  } catch {
+    // Ignore storage quota or private mode restrictions cleanly.
+  }
+}
+
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem('archive:au-leave-loading:v001:' + storageKey)); } catch {}
+el('version').textContent = RELEASE;
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function formatAud(amount) {
+  return '$' + Number(amount || 0).toLocaleString('en-AU', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+function translate() {
+  const code = currentLang();
+  const t = messages[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = 'ltr';
+  document.title = t.appTitle;
+  el('appTitle').textContent = t.appTitle;
+  language.options[0].textContent = t.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) {
+    const node = el(id);
+    if (node) node.setAttribute('aria-label', t[id]);
+  }
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.dataset.text;
+    if (Object.hasOwn(t, key)) node.textContent = t[key];
+  }
+  const moreApps = el('moreApps');
+  if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'au-leave-loading', v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+  render();
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem('archive:au-leave-loading:v001:' + storageKey, choice);
+    else localStorage.removeItem('archive:au-leave-loading:v001:' + storageKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
+el('help').onclick = () => dialog.showModal();
+
+const shareBtn = el('share');
+if (shareBtn) {
+  shareBtn.onclick = async () => {
+    const t = messages[currentLang()];
+    const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
+    const title = document.title;
+    const summary = url ? `${title} — ${url}` : title;
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share(url ? { title, text: title, url } : { title, text: title });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(summary);
+        showToast(t.shareCopied);
+        return;
+      } catch {}
+    }
+    try {
+      const area = document.createElement('textarea');
+      area.value = summary;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.append(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      showToast(ok ? t.shareCopied : t.shareFailed);
+    } catch {
+      showToast(t.shareFailed);
+    }
+  };
+}
+
+function svgEl(tag, attrs = {}, text = '') {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  if (text) node.textContent = text;
+  return node;
+}
+
+function renderChart(summary) {
+  const svg = el('compareSvg');
+  if (!svg) return;
+  const t = messages[currentLang()];
+  const W = 640;
+  const H = 144;
+  const labelX = 14;
+  const barX = 176;
+  const maxBarW = 326;
+  const barH = 28;
+  const maxVal = Math.max(1, summary.employed.totalWithSuper, summary.termination.totalWithSuper);
+
+  const rows = [
+    {
+      mode: 'leave',
+      label: t.chartRowEmployed,
+      y: 26,
+      base: summary.basePay,
+      loading: summary.loadingPay,
+      sup: summary.employed.superTotal,
+      total: summary.employed.totalWithSuper,
+      active: summary.config.payoutMode === 'leave'
+    },
+    {
+      mode: 'termination',
+      label: t.chartRowTerm,
+      y: 84,
+      base: summary.basePay,
+      loading: summary.loadingPay,
+      sup: 0,
+      total: summary.termination.totalWithSuper,
+      active: summary.config.payoutMode === 'termination'
+    }
+  ];
+
+  const nodes = [];
+  for (const row of rows) {
+    const rowGroup = svgEl('g', {
+      'data-chart-mode': row.mode,
+      style: 'cursor:pointer'
+    });
+
+    if (row.active) {
+      rowGroup.append(svgEl('rect', {
+        x: 4, y: row.y - 10, width: W - 8, height: barH + 20, rx: 10,
+        fill: '#e6eee9', 'fill-opacity': 0.72,
+        stroke: '#2f5746', 'stroke-width': 1.2
+      }));
+    }
+
+    rowGroup.append(svgEl('text', {
+      x: labelX, y: row.y + barH / 2 + 4,
+      fill: row.active ? '#252f28' : '#5b665e',
+      'font-size': 12.5,
+      'font-weight': row.active ? 700 : 500
+    }, row.label));
+
+    // Track background
+    rowGroup.append(svgEl('rect', {
+      x: barX, y: row.y, width: maxBarW, height: barH, rx: 6,
+      fill: '#ebe8dd'
+    }));
+
+    const baseW = (row.base / maxVal) * maxBarW;
+    const loadW = (row.loading / maxVal) * maxBarW;
+    const supW = (row.sup / maxVal) * maxBarW;
+
+    if (baseW > 0.5) {
+      rowGroup.append(svgEl('rect', {
+        x: barX, y: row.y, width: baseW, height: barH, rx: loadW + supW <= 0.5 ? 6 : 0,
+        fill: '#2f5746', opacity: row.active ? 1 : 0.72
+      }));
+    }
+    if (loadW > 0.5) {
+      rowGroup.append(svgEl('rect', {
+        x: barX + baseW, y: row.y, width: loadW, height: barH,
+        fill: '#d9a441', opacity: row.active ? 1 : 0.76
+      }));
+    }
+    if (supW > 0.5) {
+      rowGroup.append(svgEl('rect', {
+        x: barX + baseW + loadW, y: row.y, width: supW, height: barH,
+        fill: '#4e806a', opacity: row.active ? 1 : 0.76
+      }));
+    }
+
+    const totalText = formatAud(row.total) + (row.mode === 'termination' ? ' (' + t.chartNoSuper + ')' : '');
+    rowGroup.append(svgEl('text', {
+      x: barX + maxBarW + 10, y: row.y + barH / 2 + 4,
+      fill: row.active ? '#252f28' : '#5b665e',
+      'font-size': 12,
+      'font-weight': row.active ? 700 : 500
+    }, totalText));
+
+    rowGroup.onclick = () => {
+      state = normalizeConfig({ ...state, payoutMode: row.mode });
+      saveState();
+      render();
+    };
+    nodes.push(rowGroup);
+  }
+
+  svg.replaceChildren(...nodes);
+}
+
+function render() {
+  const t = messages[currentLang()];
+  const summary = computeLeaveSummary(state);
+  state = summary.config;
+  const isLeave = state.payoutMode === 'leave';
+
+  el('heroLabel').textContent = isLeave ? t.heroLabelLeave : t.heroLabelTerm;
+
+  const pill = el('statusPill');
+  let pillKey = 'pillTermNoLoad';
+  let statusAttr = 'term';
+  if (isLeave) {
+    statusAttr = state.loadingMode === 'award175'
+      ? (state.superTreatment === 'ote' ? 'leave' : 'exempt')
+      : 'noload';
+    pillKey = state.loadingMode === 'award175'
+      ? (state.superTreatment === 'ote' ? 'pillLeaveOte' : 'pillLeaveExempt')
+      : 'pillLeaveNoLoad';
+  } else {
+    statusAttr = state.loadingMode === 'award175' ? 'term' : 'noload';
+    pillKey = state.loadingMode === 'award175' ? 'pillTermLoad' : 'pillTermNoLoad';
+  }
+  pill.dataset.status = statusAttr;
+  pill.textContent = t[pillKey];
+
+  el('heroGrossValue').textContent = formatAud(summary.totalGross);
+  el('heroHoursSummary').textContent = t.hoursDaysSummary
+    .replace('{hours}', summary.effectiveHours.toFixed(1))
+    .replace('{days}', summary.equivalentDays.toFixed(1))
+    .replace('{weeks}', summary.equivalentWeeks.toFixed(2));
+
+  el('heroSuperLine').textContent = isLeave
+    ? t.superLineLeave
+        .replace('{super}', formatAud(summary.activeSuper))
+        .replace('{total}', formatAud(summary.activeTotalWithSuper))
+    : t.superLineTerm
+        .replace('{diff}', formatAud(summary.superDifference));
+
+  el('accrualRateNote').textContent = t.accrualRateNote
+    .replace('{annual}', summary.accrual.annualAccrualHours.toFixed(1))
+    .replace('{perWeek}', summary.accrual.accrualPerWeek.toFixed(2));
+
+  // Toggle visibility for balance vs tenure input mode
+  const isTenure = state.inputMode === 'tenure';
+  el('balanceGroup').hidden = isTenure;
+  el('tenureGroup').hidden = !isTenure;
+
+  el('accruedReadout').textContent = t.accruedReadout
+    .replace('{net}', summary.accrual.netAccruedHours.toFixed(1))
+    .replace('{gross}', summary.accrual.accruedHoursGross.toFixed(1))
+    .replace('{taken}', state.leaveTakenHours.toFixed(1));
+
+  // Super OTE toggle vs locked termination notice
+  el('superControls').hidden = !isLeave;
+  el('superTermNote').hidden = isLeave;
+
+  // Segmented active states
+  for (const btn of document.querySelectorAll('[data-payout]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.payout === state.payoutMode));
+  }
+  for (const btn of document.querySelectorAll('[data-weekly]')) {
+    btn.setAttribute('aria-pressed', String(Number(btn.dataset.weekly) === state.weeklyHours));
+  }
+  for (const btn of document.querySelectorAll('[data-input-mode]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.inputMode === state.inputMode));
+  }
+  for (const btn of document.querySelectorAll('[data-entitlement]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.entitlement === state.leaveEntitlement));
+  }
+  for (const btn of document.querySelectorAll('[data-loading]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.loading === state.loadingMode));
+  }
+  for (const btn of document.querySelectorAll('[data-super]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.super === state.superTreatment));
+  }
+
+  // Sync numeric inputs cleanly without interrupting active typing
+  const syncInput = (id, val) => {
+    const inp = el(id);
+    if (inp && document.activeElement !== inp) inp.value = String(val);
+  };
+  syncInput('hourlyRate', state.hourlyRate);
+  syncInput('weeklyHours', state.weeklyHours);
+  syncInput('balanceHours', state.balanceHours);
+  syncInput('monthsWorked', state.monthsWorked);
+  syncInput('leaveTaken', state.leaveTakenHours);
+  el('balanceRange').value = String(Math.min(304, state.balanceHours));
+
+  // Breakdown cells
+  el('bdHours').textContent = summary.effectiveHours.toFixed(1) + ' h';
+  el('bdBase').textContent = formatAud(summary.basePay);
+  el('bdLoading').textContent = (summary.loadingPay > 0 ? '+' : '') + formatAud(summary.loadingPay);
+  el('bdSuper').textContent = (summary.activeSuper > 0 ? '+' : '') + formatAud(summary.activeSuper);
+
+  renderChart(summary);
+}
+
+function patchState(patch) {
+  state = normalizeConfig({ ...state, ...patch });
+  saveState();
+  render();
+}
+
+for (const btn of document.querySelectorAll('[data-payout]')) {
+  btn.onclick = () => patchState({ payoutMode: btn.dataset.payout });
+}
+for (const btn of document.querySelectorAll('[data-weekly]')) {
+  btn.onclick = () => patchState({ weeklyHours: Number(btn.dataset.weekly) });
+}
+for (const btn of document.querySelectorAll('[data-input-mode]')) {
+  btn.onclick = () => patchState({ inputMode: btn.dataset.inputMode });
+}
+for (const btn of document.querySelectorAll('[data-entitlement]')) {
+  btn.onclick = () => patchState({ leaveEntitlement: btn.dataset.entitlement });
+}
+for (const btn of document.querySelectorAll('[data-loading]')) {
+  btn.onclick = () => patchState({ loadingMode: btn.dataset.loading });
+}
+for (const btn of document.querySelectorAll('[data-super]')) {
+  btn.onclick = () => patchState({ superTreatment: btn.dataset.super });
+}
+
+el('rateDown').onclick = () => patchState({ hourlyRate: Math.max(1, state.hourlyRate - 1) });
+el('rateUp').onclick = () => patchState({ hourlyRate: Math.min(500, state.hourlyRate + 1) });
+el('hourlyRate').oninput = () => {
+  const v = Number(el('hourlyRate').value);
+  if (Number.isFinite(v) && v >= 1) patchState({ hourlyRate: v });
+};
+el('hourlyRate').onblur = () => { el('hourlyRate').value = String(state.hourlyRate); };
+
+el('weeklyDown').onclick = () => patchState({ weeklyHours: Math.max(1, state.weeklyHours - 2) });
+el('weeklyUp').onclick = () => patchState({ weeklyHours: Math.min(60, state.weeklyHours + 2) });
+el('weeklyHours').oninput = () => {
+  const v = Number(el('weeklyHours').value);
+  if (Number.isFinite(v) && v >= 1) patchState({ weeklyHours: v });
+};
+el('weeklyHours').onblur = () => { el('weeklyHours').value = String(state.weeklyHours); };
+
+el('balanceDown').onclick = () => patchState({ balanceHours: Math.max(0, state.balanceHours - 7.6) });
+el('balanceUp').onclick = () => patchState({ balanceHours: Math.min(2000, state.balanceHours + 7.6) });
+el('balanceHours').oninput = () => {
+  const v = Number(el('balanceHours').value);
+  if (Number.isFinite(v) && v >= 0) patchState({ balanceHours: v });
+};
+el('balanceHours').onblur = () => { el('balanceHours').value = String(state.balanceHours); };
+el('balanceRange').oninput = () => patchState({ balanceHours: Number(el('balanceRange').value) });
+
+el('monthsDown').onclick = () => patchState({ monthsWorked: Math.max(0, state.monthsWorked - 1) });
+el('monthsUp').onclick = () => patchState({ monthsWorked: Math.min(240, state.monthsWorked + 1) });
+el('monthsWorked').oninput = () => {
+  const v = Number(el('monthsWorked').value);
+  if (Number.isFinite(v) && v >= 0) patchState({ monthsWorked: v });
+};
+el('monthsWorked').onblur = () => { el('monthsWorked').value = String(state.monthsWorked); };
+
+el('takenDown').onclick = () => patchState({ leaveTakenHours: Math.max(0, state.leaveTakenHours - 7.6) });
+el('takenUp').onclick = () => patchState({ leaveTakenHours: Math.min(2000, state.leaveTakenHours + 7.6) });
+el('leaveTaken').oninput = () => {
+  const v = Number(el('leaveTaken').value);
+  if (Number.isFinite(v) && v >= 0) patchState({ leaveTakenHours: v });
+};
+el('leaveTaken').onblur = () => { el('leaveTaken').value = String(state.leaveTakenHours); };
+
+el('copySummary').onclick = async () => {
+  const t = messages[currentLang()];
+  const summary = computeLeaveSummary(state);
+  const text = t.summaryTemplate
+    .replace('{mode}', state.payoutMode === 'leave' ? t.modeLeave : t.modeTerm)
+    .replace('{hours}', summary.effectiveHours.toFixed(1))
+    .replace('{days}', summary.equivalentDays.toFixed(1))
+    .replace('{rate}', state.hourlyRate.toFixed(2))
+    .replace('{weekly}', String(state.weeklyHours))
+    .replace('{base}', formatAud(summary.basePay))
+    .replace('{loadPct}', state.loadingMode === 'award175' ? '17.5%' : '0%')
+    .replace('{loading}', formatAud(summary.loadingPay))
+    .replace('{gross}', formatAud(summary.totalGross))
+    .replace('{super}', formatAud(summary.activeSuper));
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      showToast(t.copied);
+    } else {
+      showToast(t.copyFallback);
+    }
+  } catch {
+    showToast(t.copyFallback);
+  }
+};
+
+el('resetBtn').onclick = () => {
+  lastUndoSnapshot = { ...state };
+  state = normalizeConfig(DEFAULT_STATE);
+  saveState();
+  render();
+  showToast(messages[currentLang()].resetDone, { durationMs: 4200, canUndo: true });
+};
+
+undoBtn.onclick = () => {
+  if (!lastUndoSnapshot) return;
+  state = normalizeConfig(lastUndoSnapshot);
+  lastUndoSnapshot = null;
+  saveState();
+  render();
+  clearTimeout(toastTimer);
+  toast.classList.remove('show', 'has-action');
+  undoBtn.hidden = true;
+  if (typeof toast.hidePopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+  }
+};
+
+// Global keyboard shortcut '?' to open Help when not typing in an input
+document.addEventListener('keydown', event => {
+  if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (!dialog.open) {
+      event.preventDefault();
+      dialog.showModal();
+    }
+  }
+});
+
+// Global error boundary fallback
+window.addEventListener('error', () => {
+  showToast('Unexpected error. Use Reset if display looks wrong.', { durationMs: 3000 });
+});
+window.addEventListener('unhandledrejection', () => {
+  showToast('Unexpected error. Use Reset if display looks wrong.', { durationMs: 3000 });
+});
+
+translate();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'au-leave-loading-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>

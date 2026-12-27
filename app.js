@@ -456,7 +456,7 @@ el('copySummary').onclick = async () => {
     .replace('{mode}', state.payoutMode === 'leave' ? t.modeLeave : t.modeTerm)
     .replace('{hours}', summary.effectiveHours.toFixed(1))
     .replace('{days}', summary.equivalentDays.toFixed(1))
-    .replace('{rate}', state.hourlyRate.toFixed(2))
+    .replace('{rate}', '$' + state.hourlyRate.toFixed(2))
     .replace('{weekly}', String(state.weeklyHours))
     .replace('{base}', formatAud(summary.basePay))
     .replace('{loadPct}', state.loadingMode === 'award175' ? '17.5%' : '0%')

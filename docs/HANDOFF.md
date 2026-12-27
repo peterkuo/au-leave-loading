@@ -5,7 +5,7 @@
 - **Slug / 預定 Repo**：`au-leave-loading` / `peterkuo/au-leave-loading`
 - **地區分類**：**(A) 類硬法規／硬格式地區限定 App**，ISO 3166-1 alpha-2 地區代碼：**`AU`**（公開清單 `webApps` 標記 `data-region="AU"`）。
 - **語系政策**：依第二期產線規格，產品內文 UI 支援 `en`（其餘首選語系自動回退 `en`）；`tools/directory-names.json` 已填齊全 18 語系簡短名稱並附澳洲地區標示。
-- **目前版本**：`v001 · Beta`（`version.js` 為 `v001`，頁首純文字低調顯示 `v001 · Beta by TaiOne`）。
+- **目前版本**：`v002 · Beta`（`version.js` 為 `v002`，頁首純文字低調顯示 `v002 · Beta by TaiOne`；已封存 `history/v001.html`）。
 
 ## 預覽編號與離線單檔
 - 已執行 `node tools/icons.mjs` 產生圖示、`node tools/prepare-preview.mjs` 確認 `v001` 並建置零 CDN 單檔 `offline.html`。
@@ -59,3 +59,8 @@ node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs au-leave-loading
 - **正式網址**：https://peterkuo.github.io/au-leave-loading/
 - **發布版號**：v001
 - **公關佇列**：已透過 `publish-app.mjs au-leave-loading --sync --queue` 投遞至 `webApps` 待合批收錄。
+
+## Wave 3 底線修繕紀錄（v002）
+- 補齊全域 `[hidden] { display: none !important; }`（R105）與 `#toast:not(:popover-open):not(.show) { display: none }`（R154）。
+- 統一 `locales.js` `summaryTemplate` 之 `${rate}` → `{rate}` 並於 `app.js` 補 `$` 前綴，畫面輸出不變，消除 R149 錯位與混用警告。
+- 封存 `v001`（`da6956c`）至 `history/v001.html`，重建 `offline.html`；`verify.mjs` 19/19 PASS、`stability-lint` 0 error、`stability-smoke` 8/8 gates PASS。

@@ -99,7 +99,7 @@ const messages = {
     "latest": "Already up to date.",
     "updated": "Update saved. It will apply next time you open the app.",
     "updateFailed": "Update failed. Try again when online.",
-    "summaryTemplate": "AU Annual Leave & Loading ({mode})\nHours: {hours} hrs ({days} days @ ${rate}/hr, {weekly}h/wk)\nBase leave pay: {base}\nLeave loading ({loadPct}): {loading}\nTotal gross payout: {gross}\nSuperannuation (12% SG): {super}"
+    "summaryTemplate": "AU Annual Leave & Loading ({mode})\nHours: {hours} hrs ({days} days @ {rate}/hr, {weekly}h/wk)\nBase leave pay: {base}\nLeave loading ({loadPct}): {loading}\nTotal gross payout: {gross}\nSuperannuation (12% SG): {super}"
   }
 };
 
