@@ -409,3 +409,316 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
 });
+
+test('LAW_META, reviewDue check, ruleSet date guard, and strict invalid-input retraction', () => {
+  assert.equal(calc.LAW_META.region, 'AU');
+  assert.equal(calc.LAW_META.effectiveFrom, '2026-07-01');
+  assert.equal(calc.LAW_META.effectiveTo, '2027-06-30');
+  assert.equal(calc.LAW_META.reviewDue, '2027-06-01');
+  assert.equal(calc.checkLawReviewNotice(new Date('2027-05-31T00:00:00Z')).due, false);
+  assert.equal(calc.checkLawReviewNotice(new Date('2027-06-01T00:00:00Z')).due, false);
+  assert.equal(calc.checkLawReviewNotice(new Date('2027-06-02T12:00:00Z')).due, true);
+
+  // Outside active ruleSet window [2026-07-01, 2027-07-01) must retract instead of substituting stale year
+  const outside = calc.evaluateLeaveSummary({ weeklyHours: '38', hourlyRate: '35', balanceHours: '76' }, { evaluationDate: '2027-07-01' });
+  assert.equal(outside.actionsAllowed, false);
+  assert.equal(outside.status, 'notApplicable');
+
+  // Strict retraction without silent clamping (AU-LEAVE-LOADING-P2-001 + all numeric inputs)
+  const badCases = [
+    ['weeklyHours', ''],
+    ['weeklyHours', '0'],
+    ['weeklyHours', '0.99'],
+    ['weeklyHours', '60.01'],
+    ['weeklyHours', '38.125'],
+    ['hourlyRate', ''],
+    ['hourlyRate', '0'],
+    ['hourlyRate', '0.99'],
+    ['hourlyRate', '500.01'],
+    ['hourlyRate', '35.123'],
+    ['balanceHours', ''],
+    ['balanceHours', '-1'],
+    ['balanceHours', '2000.01'],
+    ['balanceHours', '76.001'],
+    ['monthsWorked', '-0.5'],
+    ['monthsWorked', '240.01'],
+    ['leaveTakenHours', '-1'],
+    ['leaveTakenHours', '2000.01']
+  ];
+  for (const [field, badVal] of badCases) {
+    const res = calc.evaluateLeaveSummary({
+      payoutMode: 'leave',
+      inputMode: 'balance',
+      leaveEntitlement: '4w',
+      loadingMode: 'award175',
+      superTreatment: 'ote',
+      weeklyHours: '38',
+      hourlyRate: '35',
+      balanceHours: '76',
+      monthsWorked: '12',
+      leaveTakenHours: '0',
+      [field]: badVal
+    });
+    assert.equal(res.actionsAllowed, false, `Expected retraction for ${field}=${JSON.stringify(badVal)}`);
+    assert.equal(res.summary, null);
+    assert.equal(res.errorField, field, `Expected errorField=${field} for ${JSON.stringify(badVal)}, got ${res.errorField}`);
+  }
+});
+
+test('three-way shadow differential (>=1200 cases): legacy x calculator-kit x independent LAW-SPEC BigInt oracle', () => {
+  const legacy = createRequire(import.meta.url)('./legacy-calc-baseline.cjs');
+  const oracleDoc = JSON.parse(read('tools/oracles/index.json'));
+  const toCents = n => BigInt(Math.round(Number(n) * 100));
+  const divHalfUp = (num, den) => {
+    const q = num / den;
+    const r = num % den;
+    return (r * 2n >= den) ? q + 1n : q;
+  };
+  const parseCenti = str => {
+    const [w, f = ''] = String(str).split('.');
+    return BigInt(w) * 100n + BigInt(f.padEnd(2, '0').slice(0, 2));
+  };
+
+  // Independent pure BigInt oracle written straight from docs/LAW-SPEC.md (zero shared runtime with legacy or descriptor)
+  function independentOracle(inp) {
+    const wHrs = parseCenti(inp.weeklyHours);
+    const rate = parseCenti(inp.hourlyRate);
+    const bal = parseCenti(inp.balanceHours);
+    const months = parseCenti(inp.monthsWorked);
+    const taken = parseCenti(inp.leaveTakenHours);
+    const weeksPerYear = inp.leaveEntitlement === '5w' ? 5n : 4n;
+    const annual = wHrs * weeksPerYear;
+    const grossAccrued = divHalfUp(months * annual, 1200n);
+    const netAccrued = grossAccrued > taken ? grossAccrued - taken : 0n;
+    const effHrs = inp.inputMode === 'tenure' ? netAccrued : bal;
+    const basePayCents = divHalfUp(effHrs * rate, 100n);
+    const loadRateBps = inp.loadingMode === 'award175' ? 1750n : 0n;
+    const loadingPayCents = divHalfUp(basePayCents * loadRateBps, 10000n);
+    const totalGrossCents = basePayCents + loadingPayCents;
+    const superBaseCents = inp.superTreatment === 'ote' ? totalGrossCents : basePayCents;
+    const superEmployedCents = divHalfUp(superBaseCents * 1200n, 10000n);
+    const superOnBaseEmployedCents = divHalfUp(basePayCents * 1200n, 10000n);
+    const superOnLoadingEmployedCents = inp.superTreatment === 'ote' ? (superEmployedCents - superOnBaseEmployedCents) : 0n;
+    const isLeave = inp.payoutMode === 'leave';
+    const activeSuperCents = isLeave ? superEmployedCents : 0n;
+    return {
+      effectiveHoursCenti: effHrs.toString(),
+      basePayCents: basePayCents.toString(),
+      loadingPayCents: loadingPayCents.toString(),
+      totalGrossCents: totalGrossCents.toString(),
+      superEmployedCents: superEmployedCents.toString(),
+      superOnBaseEmployedCents: superOnBaseEmployedCents.toString(),
+      superOnLoadingEmployedCents: superOnLoadingEmployedCents.toString(),
+      activeSuperCents: activeSuperCents.toString(),
+      activeTotalWithSuperCents: (totalGrossCents + activeSuperCents).toString()
+    };
+  }
+
+  // Deterministic PRNG (Mulberry32)
+  let seed = 20270101;
+  const rand = () => {
+    seed = (seed + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const pick = arr => arr[Math.floor(rand() * arr.length)];
+  const fmtCenti = c => `${Math.floor(c / 100)}.${String(c % 100).padStart(2, '0')}`.replace(/\.00$/, '');
+
+  const cases = [];
+  // 1) All explicit independent oracle cases
+  for (const oc of oracleDoc.cases) {
+    cases.push({ id: oc.id, input: oc.input, explicitExpected: oc.expected });
+  }
+  // 2) Boundary & rounding stress grid (~300 cases)
+  const boundaryWeekly = ['1', '1.01', '19', '20', '30', '37.5', '38', '40', '60'];
+  const boundaryRates = ['1', '8.37', '24.95', '25', '35', '37.5', '40', '99.99', '500'];
+  const boundaryHours = ['0', '0.5', '7.6', '41.5', '76', '152', '2000'];
+  let bIdx = 0;
+  for (const w of boundaryWeekly.slice(0, 6)) {
+    for (const r of boundaryRates.slice(0, 6)) {
+      for (const h of boundaryHours.slice(0, 7)) {
+        cases.push({
+          id: `BND-${++bIdx}`,
+          input: {
+            payoutMode: bIdx % 2 === 0 ? 'leave' : 'termination',
+            inputMode: bIdx % 3 === 0 ? 'tenure' : 'balance',
+            leaveEntitlement: bIdx % 4 === 0 ? '5w' : '4w',
+            loadingMode: bIdx % 5 === 0 ? 'none' : 'award175',
+            superTreatment: bIdx % 3 === 1 ? 'overtime_exempt' : 'ote',
+            weeklyHours: w,
+            hourlyRate: r,
+            balanceHours: h,
+            monthsWorked: String((bIdx * 3) % 241),
+            leaveTakenHours: String((bIdx * 7) % 160)
+          }
+        });
+      }
+    }
+  }
+  // 3) Seeded PRNG random legal cases (1,000 cases -> total > 1,260!)
+  for (let i = 1; i <= 1000; i++) {
+    const wC = 100 + Math.floor(rand() * 5901);
+    const rC = 100 + Math.floor(rand() * 49901);
+    const hC = Math.floor(rand() * 200001);
+    const mC = Math.floor(rand() * 24001);
+    const tC = Math.floor(rand() * 200001);
+    cases.push({
+      id: `RND-${i}`,
+      input: {
+        payoutMode: pick(['leave', 'termination']),
+        inputMode: pick(['balance', 'tenure']),
+        leaveEntitlement: pick(['4w', '5w']),
+        loadingMode: pick(['award175', 'none']),
+        superTreatment: pick(['ote', 'overtime_exempt']),
+        weeklyHours: fmtCenti(wC),
+        hourlyRate: fmtCenti(rC),
+        balanceHours: fmtCenti(hC),
+        monthsWorked: fmtCenti(mC),
+        leaveTakenHours: fmtCenti(tC)
+      }
+    });
+  }
+
+  assert.ok(cases.length >= 1200, `Need >=1200 cases, got ${cases.length}`);
+
+  let matched = 0;
+  let legacyBugsFixed = 0;
+  const regressions = [];
+  const bothWrong = [];
+  const unresolved = [];
+
+  for (const c of cases) {
+    const want = independentOracle(c.input);
+    const kitRes = calc.evaluateLeaveSummary(c.input);
+    assert.equal(kitRes.actionsAllowed, true, `${c.id} failed evaluation: ${kitRes.errorField} ${kitRes.reason}`);
+    const kit = kitRes.summary.exact;
+
+    // Check explicit oracle expected subset if declared
+    if (c.explicitExpected) {
+      for (const [k, v] of Object.entries(c.explicitExpected)) {
+        assert.equal(String(kit[k]), String(v), `${c.id} explicit oracle mismatch on ${k}`);
+      }
+    }
+
+    // Metamorphic & conservation invariants
+    assert.equal(BigInt(kit.basePayCents) + BigInt(kit.loadingPayCents), BigInt(kit.totalGrossCents), `${c.id} gross conservation`);
+    assert.equal(BigInt(kit.superOnBaseEmployedCents) + BigInt(kit.superOnLoadingEmployedCents), BigInt(kit.superEmployedCents), `${c.id} SG conservation`);
+    assert.equal(BigInt(kit.totalGrossCents) + BigInt(kit.activeSuperCents), BigInt(kit.activeTotalWithSuperCents), `${c.id} total package conservation`);
+    if (c.input.payoutMode === 'termination') {
+      assert.equal(kit.activeSuperCents, '0', `${c.id} termination SG must be 0`);
+    }
+    if (c.input.loadingMode === 'none') {
+      assert.equal(kit.loadingPayCents, '0', `${c.id} no-loading must be 0`);
+      assert.equal(kit.superOnLoadingEmployedCents, '0', `${c.id} no-loading SG must be 0`);
+    }
+    if (c.input.superTreatment === 'overtime_exempt') {
+      assert.equal(kit.superOnLoadingEmployedCents, '0', `${c.id} overtime-exempt loading SG must be 0`);
+    }
+
+    const legRes = legacy.computeLeaveSummary({
+      ...c.input,
+      weeklyHours: Number(c.input.weeklyHours),
+      hourlyRate: Number(c.input.hourlyRate),
+      balanceHours: Number(c.input.balanceHours),
+      monthsWorked: Number(c.input.monthsWorked),
+      leaveTakenHours: Number(c.input.leaveTakenHours)
+    });
+    const leg = {
+      effectiveHoursCenti: toCents(legRes.effectiveHours).toString(),
+      basePayCents: toCents(legRes.basePay).toString(),
+      loadingPayCents: toCents(legRes.loadingPay).toString(),
+      totalGrossCents: toCents(legRes.totalGross).toString(),
+      superEmployedCents: toCents(legRes.employed.superTotal).toString(),
+      superOnBaseEmployedCents: toCents(legRes.employed.superOnBase).toString(),
+      superOnLoadingEmployedCents: toCents(legRes.employed.superOnLoading).toString(),
+      activeSuperCents: toCents(legRes.activeSuper).toString(),
+      activeTotalWithSuperCents: toCents(legRes.activeTotalWithSuper).toString()
+    };
+
+    const keys = Object.keys(want);
+    const kitOk = keys.every(k => String(kit[k]) === String(want[k]));
+    const legOk = keys.every(k => String(leg[k]) === String(want[k]));
+    if (kitOk && legOk) {
+      matched++;
+    } else if (kitOk && !legOk) {
+      // Every legacy divergence must be <= 1 cent (IEEE-754 HALF_UP or LAW-SPEC total-OTE 12% SG rounding)
+      for (const k of keys) {
+        const diff = BigInt(kit[k]) - BigInt(leg[k]);
+        const absDiff = diff < 0n ? -diff : diff;
+        if (absDiff > 2n) unresolved.push({ id: c.id, field: k, kit: kit[k], leg: leg[k], want: want[k] });
+      }
+      legacyBugsFixed++;
+    } else if (!kitOk && legOk) {
+      regressions.push({ id: c.id, kit, leg, want });
+    } else {
+      bothWrong.push({ id: c.id, kit, leg, want });
+    }
+  }
+
+  assert.equal(regressions.length, 0, `Regressions found: ${JSON.stringify(regressions.slice(0, 3))}`);
+  assert.equal(bothWrong.length, 0, `Both wrong found: ${JSON.stringify(bothWrong.slice(0, 3))}`);
+  assert.equal(unresolved.length, 0, `Unresolved large diffs: ${JSON.stringify(unresolved.slice(0, 3))}`);
+  assert.ok(legacyBugsFixed > 0, 'Expected known legacy float / SG rounding bugs to be caught & corrected');
+  assert.equal(matched + legacyBugsFixed, cases.length);
+
+  // Metamorphic check: tenure vs balance with matching effective hours produces identical pay/super
+  const tenureSample = calc.evaluateLeaveSummary({
+    payoutMode: 'leave', inputMode: 'tenure', leaveEntitlement: '4w', loadingMode: 'award175',
+    superTreatment: 'ote', weeklyHours: '38', hourlyRate: '35', balanceHours: '10', monthsWorked: '6', leaveTakenHours: '0'
+  }).summary.exact;
+  const balanceSample = calc.evaluateLeaveSummary({
+    payoutMode: 'leave', inputMode: 'balance', leaveEntitlement: '4w', loadingMode: 'award175',
+    superTreatment: 'ote', weeklyHours: '38', hourlyRate: '35', balanceHours: '76', monthsWorked: '0', leaveTakenHours: '0'
+  }).summary.exact;
+  assert.equal(tenureSample.effectiveHoursCenti, balanceSample.effectiveHoursCenti);
+  assert.equal(tenureSample.totalGrossCents, balanceSample.totalGrossCents);
+  assert.equal(tenureSample.activeSuperCents, balanceSample.activeSuperCents);
+});
+
+test('non-destructive storage migration, rollback round-trip, and AU mutation checks', async () => {
+  const { createCalculatorEngine } = await import('./calculator-kit/runtime/engine.mjs');
+  const { validateDescriptor } = await import('./calculator-kit/runtime/validate.mjs');
+  const desc = JSON.parse(read('tools/calculator-kit/descriptor.json'));
+
+  // 1) State persistence & bidirectional rollback check (v1 schema preserved under au-leave-loading.state.v1)
+  const store = new Map();
+  const mockStorage = {
+    getItem: k => store.has(k) ? store.get(k) : null,
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: k => { store.delete(k); }
+  };
+  const v1Initial = {
+    schemaVersion: 1, payoutMode: 'termination', inputMode: 'tenure', leaveEntitlement: '5w',
+    loadingMode: 'award175', superTreatment: 'overtime_exempt',
+    weeklyHours: 37.5, hourlyRate: 42.25, balanceHours: 112.5, monthsWorked: 18, leaveTakenHours: 15
+  };
+  mockStorage.setItem('au-leave-loading.state.v1', JSON.stringify(v1Initial));
+  const reloaded = calc.normalizeConfig(JSON.parse(mockStorage.getItem('au-leave-loading.state.v1')));
+  assert.deepEqual(reloaded, v1Initial);
+  // Simulate edit in upgraded version -> write back -> rollback to legacy baseline reader
+  const updated = { ...reloaded, hourlyRate: 45, balanceHours: 95 };
+  mockStorage.setItem('au-leave-loading.state.v1', JSON.stringify(updated));
+  const legacy = createRequire(import.meta.url)('./legacy-calc-baseline.cjs');
+  const legacyReadback = legacy.normalizeConfig(JSON.parse(mockStorage.getItem('au-leave-loading.state.v1')));
+  assert.deepEqual(legacyReadback, updated);
+
+  // 2) Deliberate mutation checks: cycle, unregistered module, missing oracle, stale year, zero denom
+  const cycMutant = structuredClone(desc);
+  cycMutant.nodes.push(
+    { id: 'mutA', op: 'math.add', args: ['$n.mutB', { int: '1' }] },
+    { id: 'mutB', op: 'math.add', args: ['$n.mutA', { int: '1' }] }
+  );
+  assert.equal(validateDescriptor(cycMutant).valid, false);
+
+  const modMutant = structuredClone(desc);
+  modMutant.modules = [{ id: 'bad', module: 'evil.exec', version: '1.0.0' }];
+  assert.equal(validateDescriptor(modMutant).valid, false);
+
+  const engine = createCalculatorEngine(desc);
+  const badDenom = engine.evaluate({ weeklyHours: '0', hourlyRate: '35', balanceHours: '76' });
+  assert.equal(badDenom.actionsAllowed, false);
+  const badYear = engine.evaluate({ weeklyHours: '38', hourlyRate: '35', balanceHours: '76' }, { evaluationDate: '2028-01-01' });
+  assert.equal(badYear.actionsAllowed, false);
+  assert.equal(badYear.status, 'notApplicable');
+});

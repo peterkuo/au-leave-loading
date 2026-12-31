@@ -23,9 +23,29 @@ const DEFAULT_STATE = Object.freeze({
   leaveTakenHours: 0
 });
 
+const FIELD_META = Object.freeze({
+  hourlyRate: { inputId: 'hourlyRate', stateKey: 'hourlyRate', errKey: 'errHourlyRate', min: 1, max: 500 },
+  weeklyHours: { inputId: 'weeklyHours', stateKey: 'weeklyHours', errKey: 'errWeeklyHours', min: 1, max: 60 },
+  balanceHours: { inputId: 'balanceHours', stateKey: 'balanceHours', errKey: 'errBalanceHours', min: 0, max: 2000 },
+  monthsWorked: { inputId: 'monthsWorked', stateKey: 'monthsWorked', errKey: 'errMonthsWorked', min: 0, max: 240 },
+  leaveTakenHours: { inputId: 'leaveTaken', stateKey: 'leaveTakenHours', errKey: 'errLeaveTaken', min: 0, max: 2000 }
+});
+
 let state = loadState();
+let drafts = draftsFromState(state);
+let lastEval = null;
 let lastUndoSnapshot = null;
 let toastTimer = 0;
+
+function draftsFromState(s) {
+  return {
+    hourlyRate: String(s.hourlyRate),
+    weeklyHours: String(s.weeklyHours),
+    balanceHours: String(s.balanceHours),
+    monthsWorked: String(s.monthsWorked),
+    leaveTakenHours: String(s.leaveTakenHours)
+  };
+}
 
 function showToast(message, options = {}) {
   if (!toast || !toastText) return;
@@ -59,6 +79,9 @@ function loadState() {
     if (!raw) return normalizeConfig(DEFAULT_STATE);
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return normalizeConfig(DEFAULT_STATE);
+    if (typeof parsed.schemaVersion === 'number' && parsed.schemaVersion > 1) {
+      return normalizeConfig(DEFAULT_STATE);
+    }
     return normalizeConfig(parsed);
   } catch {
     return normalizeConfig(DEFAULT_STATE);
@@ -88,6 +111,72 @@ function formatAud(amount) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   });
+}
+
+function activeNumericFields() {
+  return state.inputMode === 'tenure'
+    ? ['hourlyRate', 'weeklyHours', 'monthsWorked', 'leaveTakenHours']
+    : ['hourlyRate', 'weeklyHours', 'balanceHours'];
+}
+
+function validateNumericDraft(fieldKey) {
+  const meta = FIELD_META[fieldKey];
+  const raw = String(drafts[fieldKey] ?? '');
+  const probe = evaluateLeaveSummary({ ...state, [fieldKey]: raw });
+  if (!probe.actionsAllowed && probe.errorField === fieldKey) {
+    return { valid: false, errKey: meta.errKey };
+  }
+  if (!probe.actionsAllowed) {
+    // Ensure unrelated valid fields never mask a draft issue
+    const fallbackProbe = evaluateLeaveSummary({ ...DEFAULT_STATE, [fieldKey]: raw });
+    if (!fallbackProbe.actionsAllowed) {
+      return { valid: false, errKey: meta.errKey };
+    }
+  }
+  return { valid: true, errKey: null };
+}
+
+function syncFieldErrorUi(t, invalidMap) {
+  for (const [fieldKey, meta] of Object.entries(FIELD_META)) {
+    const inp = el(meta.inputId);
+    if (!inp) continue;
+    const errId = meta.inputId + 'DraftError';
+    const existingErr = el(errId);
+    const errKey = invalidMap.get(fieldKey);
+    if (!errKey) {
+      if (existingErr) existingErr.remove();
+      inp.removeAttribute('aria-invalid');
+      inp.removeAttribute('aria-errormessage');
+      continue;
+    }
+    inp.setAttribute('aria-invalid', 'true');
+    inp.setAttribute('aria-errormessage', errId);
+    const msg = '⚠ ' + (t[errKey] || t.retractGeneric);
+    if (existingErr) {
+      existingErr.textContent = msg;
+    } else {
+      const warning = document.createElement('small');
+      warning.id = errId;
+      warning.className = 'field-error';
+      warning.setAttribute('role', 'alert');
+      warning.textContent = msg;
+      inp.parentElement.insertAdjacentElement('afterend', warning);
+    }
+  }
+}
+
+function updateLawReviewBanner(t) {
+  const banner = el('lawReviewNotice');
+  if (!banner) return;
+  const notice = typeof checkLawReviewNotice === 'function'
+    ? checkLawReviewNotice(new Date())
+    : { due: false, reviewDue: '' };
+  banner.hidden = !notice.due;
+  if (notice.due) {
+    banner.textContent = t.lawReviewDueBanner.replace('{date}', notice.reviewDue);
+  } else {
+    banner.textContent = '';
+  }
 }
 
 function translate() {
@@ -138,6 +227,7 @@ el('help').onclick = () => dialog.showModal();
 const shareBtn = el('share');
 if (shareBtn) {
   shareBtn.onclick = async () => {
+    if (lastEval && !lastEval.actionsAllowed) return;
     const t = messages[currentLang()];
     const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
     const title = document.title;
@@ -181,12 +271,23 @@ function svgEl(tag, attrs = {}, text = '') {
   return node;
 }
 
+function renderRetractedChart(t) {
+  const svg = el('compareSvg');
+  if (!svg) return;
+  svg.replaceChildren(
+    svgEl('rect', { x: 14, y: 20, width: 612, height: 104, rx: 10, fill: '#ebe8dd' }),
+    svgEl('text', {
+      x: 320, y: 76, 'text-anchor': 'middle',
+      fill: '#5b665e', 'font-size': 13, 'font-weight': 600
+    }, t.retractGeneric)
+  );
+}
+
 function renderChart(summary) {
   const svg = el('compareSvg');
   if (!svg) return;
   const t = messages[currentLang()];
   const W = 640;
-  const H = 144;
   const labelX = 14;
   const barX = 176;
   const maxBarW = 326;
@@ -238,7 +339,6 @@ function renderChart(summary) {
       'font-weight': row.active ? 700 : 500
     }, row.label));
 
-    // Track background
     rowGroup.append(svgEl('rect', {
       x: barX, y: row.y, width: maxBarW, height: barH, rx: 6,
       fill: '#ebe8dd'
@@ -276,9 +376,7 @@ function renderChart(summary) {
     }, totalText));
 
     rowGroup.onclick = () => {
-      state = normalizeConfig({ ...state, payoutMode: row.mode });
-      saveState();
-      render();
+      patchState({ payoutMode: row.mode });
     };
     nodes.push(rowGroup);
   }
@@ -286,11 +384,50 @@ function renderChart(summary) {
   svg.replaceChildren(...nodes);
 }
 
+function syncStaticControls() {
+  const isLeave = state.payoutMode === 'leave';
+  const isTenure = state.inputMode === 'tenure';
+  el('balanceGroup').hidden = isTenure;
+  el('tenureGroup').hidden = !isTenure;
+  el('superControls').hidden = !isLeave;
+  el('superTermNote').hidden = isLeave;
+
+  for (const btn of document.querySelectorAll('[data-payout]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.payout === state.payoutMode));
+  }
+  for (const btn of document.querySelectorAll('[data-weekly]')) {
+    const rawW = String(drafts.weeklyHours ?? '').trim();
+    const isMatch = rawW !== '' && Number.isFinite(Number(rawW)) && Number(rawW) === Number(btn.dataset.weekly) && validateNumericDraft('weeklyHours').valid;
+    btn.setAttribute('aria-pressed', String(isMatch));
+  }
+  for (const btn of document.querySelectorAll('[data-input-mode]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.inputMode === state.inputMode));
+  }
+  for (const btn of document.querySelectorAll('[data-entitlement]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.entitlement === state.leaveEntitlement));
+  }
+  for (const btn of document.querySelectorAll('[data-loading]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.loading === state.loadingMode));
+  }
+  for (const btn of document.querySelectorAll('[data-super]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.super === state.superTreatment));
+  }
+
+  for (const [fieldKey, meta] of Object.entries(FIELD_META)) {
+    const inp = el(meta.inputId);
+    if (inp && document.activeElement !== inp) inp.value = String(drafts[fieldKey]);
+  }
+  const balNum = Number(drafts.balanceHours);
+  if (Number.isFinite(balNum)) {
+    el('balanceRange').value = String(Math.min(304, Math.max(0, balNum)));
+  }
+}
+
 function render() {
   const t = messages[currentLang()];
-  const summary = computeLeaveSummary(state);
-  state = summary.config;
   const isLeave = state.payoutMode === 'leave';
+  updateLawReviewBanner(t);
+  syncStaticControls();
 
   el('heroLabel').textContent = isLeave ? t.heroLabelLeave : t.heroLabelTerm;
 
@@ -311,6 +448,52 @@ function render() {
   pill.dataset.status = statusAttr;
   pill.textContent = t[pillKey];
 
+  const activeFields = activeNumericFields();
+  const invalidMap = new Map();
+  const evalPayload = { ...state };
+  for (const fieldKey of activeFields) {
+    evalPayload[fieldKey] = drafts[fieldKey];
+    const check = validateNumericDraft(fieldKey);
+    if (!check.valid) invalidMap.set(fieldKey, check.errKey);
+  }
+
+  const evalRes = evaluateLeaveSummary(evalPayload);
+  lastEval = evalRes;
+  syncFieldErrorUi(t, invalidMap);
+
+  const copyBtn = el('copySummary');
+  const retractNotice = el('retractNotice');
+  if (!evalRes.actionsAllowed || invalidMap.size > 0) {
+    if (copyBtn) copyBtn.disabled = true;
+    if (shareBtn) shareBtn.disabled = true;
+    const firstErrKey = invalidMap.values().next().value;
+    if (retractNotice) {
+      retractNotice.hidden = false;
+      retractNotice.textContent = firstErrKey ? t[firstErrKey] : t.retractGeneric;
+    }
+    el('heroGrossValue').textContent = '—';
+    el('heroHoursSummary').textContent = '';
+    el('heroSuperLine').textContent = '';
+    el('accrualRateNote').textContent = '';
+    el('accruedReadout').textContent = '—';
+    el('bdHours').textContent = '—';
+    el('bdBase').textContent = '—';
+    el('bdLoading').textContent = '—';
+    el('bdSuper').textContent = '—';
+    renderRetractedChart(t);
+    return;
+  }
+
+  if (copyBtn) copyBtn.disabled = false;
+  if (shareBtn) shareBtn.disabled = false;
+  if (retractNotice) {
+    retractNotice.hidden = true;
+    retractNotice.textContent = '';
+  }
+
+  const summary = evalRes.summary;
+  state = summary.config;
+
   el('heroGrossValue').textContent = formatAud(summary.totalGross);
   el('heroHoursSummary').textContent = t.hoursDaysSummary
     .replace('{hours}', summary.effectiveHours.toFixed(1))
@@ -328,53 +511,11 @@ function render() {
     .replace('{annual}', summary.accrual.annualAccrualHours.toFixed(1))
     .replace('{perWeek}', summary.accrual.accrualPerWeek.toFixed(2));
 
-  // Toggle visibility for balance vs tenure input mode
-  const isTenure = state.inputMode === 'tenure';
-  el('balanceGroup').hidden = isTenure;
-  el('tenureGroup').hidden = !isTenure;
-
   el('accruedReadout').textContent = t.accruedReadout
     .replace('{net}', summary.accrual.netAccruedHours.toFixed(1))
     .replace('{gross}', summary.accrual.accruedHoursGross.toFixed(1))
     .replace('{taken}', state.leaveTakenHours.toFixed(1));
 
-  // Super OTE toggle vs locked termination notice
-  el('superControls').hidden = !isLeave;
-  el('superTermNote').hidden = isLeave;
-
-  // Segmented active states
-  for (const btn of document.querySelectorAll('[data-payout]')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.payout === state.payoutMode));
-  }
-  for (const btn of document.querySelectorAll('[data-weekly]')) {
-    btn.setAttribute('aria-pressed', String(Number(btn.dataset.weekly) === state.weeklyHours));
-  }
-  for (const btn of document.querySelectorAll('[data-input-mode]')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.inputMode === state.inputMode));
-  }
-  for (const btn of document.querySelectorAll('[data-entitlement]')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.entitlement === state.leaveEntitlement));
-  }
-  for (const btn of document.querySelectorAll('[data-loading]')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.loading === state.loadingMode));
-  }
-  for (const btn of document.querySelectorAll('[data-super]')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.super === state.superTreatment));
-  }
-
-  // Sync numeric inputs cleanly without interrupting active typing
-  const syncInput = (id, val) => {
-    const inp = el(id);
-    if (inp && document.activeElement !== inp) inp.value = String(val);
-  };
-  syncInput('hourlyRate', state.hourlyRate);
-  syncInput('weeklyHours', state.weeklyHours);
-  syncInput('balanceHours', state.balanceHours);
-  syncInput('monthsWorked', state.monthsWorked);
-  syncInput('leaveTaken', state.leaveTakenHours);
-  el('balanceRange').value = String(Math.min(304, state.balanceHours));
-
-  // Breakdown cells
   el('bdHours').textContent = summary.effectiveHours.toFixed(1) + ' h';
   el('bdBase').textContent = formatAud(summary.basePay);
   el('bdLoading').textContent = (summary.loadingPay > 0 ? '+' : '') + formatAud(summary.loadingPay);
@@ -383,10 +524,46 @@ function render() {
   renderChart(summary);
 }
 
-function patchState(patch) {
-  state = normalizeConfig({ ...state, ...patch });
+function patchState(patch, options = {}) {
+  const prevInputMode = state.inputMode;
+  const candidate = { ...state, ...patch };
+  const clean = normalizeConfig(candidate);
+  state = clean;
+  for (const fieldKey of Object.keys(FIELD_META)) {
+    if (Object.hasOwn(patch, fieldKey)) {
+      drafts[fieldKey] = String(clean[fieldKey]);
+      const inp = el(FIELD_META[fieldKey].inputId);
+      if (inp && options.syncDom !== false) inp.value = drafts[fieldKey];
+    }
+  }
+  if (patch.inputMode && patch.inputMode !== prevInputMode) {
+    // Switching input mode evaluates the newly visible mode cleanly without touching hidden drafts.
+  }
   saveState();
   render();
+}
+
+function onNumericDraftInput(fieldKey) {
+  const meta = FIELD_META[fieldKey];
+  const inp = el(meta.inputId);
+  if (!inp) return;
+  drafts[fieldKey] = inp.value;
+  const check = validateNumericDraft(fieldKey);
+  if (check.valid) {
+    const cleanVal = round2(Number(inp.value));
+    state = normalizeConfig({ ...state, [fieldKey]: cleanVal });
+    saveState();
+  }
+  render();
+}
+
+function stepField(fieldKey, delta) {
+  const meta = FIELD_META[fieldKey];
+  const cur = Number.isFinite(Number(drafts[fieldKey])) && drafts[fieldKey] !== ''
+    ? Number(drafts[fieldKey])
+    : state[fieldKey];
+  const next = round2(Math.min(meta.max, Math.max(meta.min, cur + delta)));
+  patchState({ [fieldKey]: next });
 }
 
 for (const btn of document.querySelectorAll('[data-payout]')) {
@@ -408,50 +585,46 @@ for (const btn of document.querySelectorAll('[data-super]')) {
   btn.onclick = () => patchState({ superTreatment: btn.dataset.super });
 }
 
-el('rateDown').onclick = () => patchState({ hourlyRate: Math.max(1, state.hourlyRate - 1) });
-el('rateUp').onclick = () => patchState({ hourlyRate: Math.min(500, state.hourlyRate + 1) });
-el('hourlyRate').oninput = () => {
-  const v = Number(el('hourlyRate').value);
-  if (Number.isFinite(v) && v >= 1) patchState({ hourlyRate: v });
+el('rateDown').onclick = () => stepField('hourlyRate', -1);
+el('rateUp').onclick = () => stepField('hourlyRate', 1);
+el('hourlyRate').oninput = () => onNumericDraftInput('hourlyRate');
+el('hourlyRate').onblur = () => {
+  if (validateNumericDraft('hourlyRate').valid) el('hourlyRate').value = String(state.hourlyRate);
 };
-el('hourlyRate').onblur = () => { el('hourlyRate').value = String(state.hourlyRate); };
 
-el('weeklyDown').onclick = () => patchState({ weeklyHours: Math.max(1, state.weeklyHours - 2) });
-el('weeklyUp').onclick = () => patchState({ weeklyHours: Math.min(60, state.weeklyHours + 2) });
-el('weeklyHours').oninput = () => {
-  const v = Number(el('weeklyHours').value);
-  if (Number.isFinite(v) && v >= 1) patchState({ weeklyHours: v });
+el('weeklyDown').onclick = () => stepField('weeklyHours', -2);
+el('weeklyUp').onclick = () => stepField('weeklyHours', 2);
+el('weeklyHours').oninput = () => onNumericDraftInput('weeklyHours');
+el('weeklyHours').onblur = () => {
+  if (validateNumericDraft('weeklyHours').valid) el('weeklyHours').value = String(state.weeklyHours);
 };
-el('weeklyHours').onblur = () => { el('weeklyHours').value = String(state.weeklyHours); };
 
-el('balanceDown').onclick = () => patchState({ balanceHours: Math.max(0, state.balanceHours - 7.6) });
-el('balanceUp').onclick = () => patchState({ balanceHours: Math.min(2000, state.balanceHours + 7.6) });
-el('balanceHours').oninput = () => {
-  const v = Number(el('balanceHours').value);
-  if (Number.isFinite(v) && v >= 0) patchState({ balanceHours: v });
+el('balanceDown').onclick = () => stepField('balanceHours', -7.6);
+el('balanceUp').onclick = () => stepField('balanceHours', 7.6);
+el('balanceHours').oninput = () => onNumericDraftInput('balanceHours');
+el('balanceHours').onblur = () => {
+  if (validateNumericDraft('balanceHours').valid) el('balanceHours').value = String(state.balanceHours);
 };
-el('balanceHours').onblur = () => { el('balanceHours').value = String(state.balanceHours); };
 el('balanceRange').oninput = () => patchState({ balanceHours: Number(el('balanceRange').value) });
 
-el('monthsDown').onclick = () => patchState({ monthsWorked: Math.max(0, state.monthsWorked - 1) });
-el('monthsUp').onclick = () => patchState({ monthsWorked: Math.min(240, state.monthsWorked + 1) });
-el('monthsWorked').oninput = () => {
-  const v = Number(el('monthsWorked').value);
-  if (Number.isFinite(v) && v >= 0) patchState({ monthsWorked: v });
+el('monthsDown').onclick = () => stepField('monthsWorked', -1);
+el('monthsUp').onclick = () => stepField('monthsWorked', 1);
+el('monthsWorked').oninput = () => onNumericDraftInput('monthsWorked');
+el('monthsWorked').onblur = () => {
+  if (validateNumericDraft('monthsWorked').valid) el('monthsWorked').value = String(state.monthsWorked);
 };
-el('monthsWorked').onblur = () => { el('monthsWorked').value = String(state.monthsWorked); };
 
-el('takenDown').onclick = () => patchState({ leaveTakenHours: Math.max(0, state.leaveTakenHours - 7.6) });
-el('takenUp').onclick = () => patchState({ leaveTakenHours: Math.min(2000, state.leaveTakenHours + 7.6) });
-el('leaveTaken').oninput = () => {
-  const v = Number(el('leaveTaken').value);
-  if (Number.isFinite(v) && v >= 0) patchState({ leaveTakenHours: v });
+el('takenDown').onclick = () => stepField('leaveTakenHours', -7.6);
+el('takenUp').onclick = () => stepField('leaveTakenHours', 7.6);
+el('leaveTaken').oninput = () => onNumericDraftInput('leaveTakenHours');
+el('leaveTaken').onblur = () => {
+  if (validateNumericDraft('leaveTakenHours').valid) el('leaveTaken').value = String(state.leaveTakenHours);
 };
-el('leaveTaken').onblur = () => { el('leaveTaken').value = String(state.leaveTakenHours); };
 
 el('copySummary').onclick = async () => {
+  if (!lastEval || !lastEval.actionsAllowed || !lastEval.summary) return;
   const t = messages[currentLang()];
-  const summary = computeLeaveSummary(state);
+  const summary = lastEval.summary;
   const text = t.summaryTemplate
     .replace('{mode}', state.payoutMode === 'leave' ? t.modeLeave : t.modeTerm)
     .replace('{hours}', summary.effectiveHours.toFixed(1))
@@ -478,6 +651,7 @@ el('copySummary').onclick = async () => {
 el('resetBtn').onclick = () => {
   lastUndoSnapshot = { ...state };
   state = normalizeConfig(DEFAULT_STATE);
+  drafts = draftsFromState(state);
   saveState();
   render();
   showToast(messages[currentLang()].resetDone, { durationMs: 4200, canUndo: true });
@@ -486,6 +660,7 @@ el('resetBtn').onclick = () => {
 undoBtn.onclick = () => {
   if (!lastUndoSnapshot) return;
   state = normalizeConfig(lastUndoSnapshot);
+  drafts = draftsFromState(state);
   lastUndoSnapshot = null;
   saveState();
   render();

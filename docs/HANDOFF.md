@@ -5,7 +5,7 @@
 - **Slug / 預定 Repo**：`au-leave-loading` / `peterkuo/au-leave-loading`
 - **地區分類**：**(A) 類硬法規／硬格式地區限定 App**，ISO 3166-1 alpha-2 地區代碼：**`AU`**（公開清單 `webApps` 標記 `data-region="AU"`）。
 - **語系政策**：依第二期產線規格，產品內文 UI 支援 `en`（其餘首選語系自動回退 `en`）；`tools/directory-names.json` 已填齊全 18 語系簡短名稱並附澳洲地區標示。
-- **目前版本**：`v002 · Beta`（`version.js` 為 `v002`，頁首純文字低調顯示 `v002 · Beta by TaiOne`；已封存 `history/v001.html`）。
+- **目前版本**：`v003 · Beta`（`version.js` 為 `v003`，頁首純文字低調顯示 `v003 · Beta by TaiOne`；已封存 `history/v001.html`，發布 `v003` 時 `tools/publish.mjs` 將封存 `v002`）。
 
 ## 預覽編號與離線單檔
 - 已執行 `node tools/icons.mjs` 產生圖示、`node tools/prepare-preview.mjs` 確認 `v001` 並建置零 CDN 單檔 `offline.html`。
@@ -64,3 +64,26 @@ node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs au-leave-loading
 - 補齊全域 `[hidden] { display: none !important; }`（R105）與 `#toast:not(:popover-open):not(.show) { display: none }`（R154）。
 - 統一 `locales.js` `summaryTemplate` 之 `${rate}` → `{rate}` 並於 `app.js` 補 `$` 前綴，畫面輸出不變，消除 R149 錯位與混用警告。
 - 封存 `v001`（`da6956c`）至 `history/v001.html`，重建 `offline.html`；`verify.mjs` 19/19 PASS、`stability-lint` 0 error、`stability-smoke` 8/8 gates PASS。
+
+## v003 本機候選
+
+phase6 wave3 AU-LEAVE-LOADING-P2-001 零工時離欄無提示還原 local_candidate。Chrome 與離線版原例、邊界及恢復紀錄見 _codex-review/lifecycle-20261229/phase6/wave3/T4/au-leave-loading.json。未提交、發布或獨立驗收。
+
+## 本機交接
+
+phase9 T4 v003 本機靜態增量。0 錯誤、10 警告 → 0 錯誤、2 警告。LAW_META、複核期限缺完整適用起訖、原始複核日及官方依據，兩項保留待查。 Chrome 桌機與手機尺寸、網頁與離線證據見 _codex-review/lifecycle-20261229/phase9/T4/au-leave-loading.json。未提交、發布或獨立驗收。
+
+## A 軌 `calculator-kit` v1.1.0 同位取代紀錄（`v003`）
+- **架構與身分延續**：保留同一 Git 倉、同一 Pages 網址、同一 PWA `scope: "./"` / `start_url: "./"`、同一儲存鍵 `au-leave-loading.state.v1` / `au-leave-loading.language`、`data-region="AU"` 及 `#language` 收斂入 `<dialog hidden>`；`calc.js` 改以單倉自足之 `calc-kit.js` + `calc-descriptor.js` 驅動，無重複舊算式且零 `webapp-kit` 執行期依賴。
+- **法規與複核閘門（R0 / R130 / R196）**：對齊 `docs/LAW-SPEC.md`（`R0-VERIFIED`，2026-07-01 至 2027-06-30，`reviewDue: 2027-06-01`，Payday Super 自 2026-07-01 生效、SG 維持 12.0%、Loading 17.5%）。`calc.js` 導出 `LAW_META` 與 `checkLawReviewNotice()`，`app.js` 於跨過 `2027-06-01` 時顯示黃色提示條 `#lawReviewNotice` 且維持開放試算。
+- **Parity Matrix 摘要（零功能閹割）**：
+  - `preserved`：`payoutMode`（在職休假／離職 s.90(2)）、`inputMode`（Direct balance／NES tenure）、`leaveEntitlement`（4w／5w）、`loadingMode`（17.5%／0%）、`superTreatment`（OTE／overtime_exempt）、5 個數值輸入與步進器／預設鈕（38h/30h/20h）／滑桿（0–304）、互動式 `compareSvg`、複製摘要、Reset+Undo Toast、`?` 彈窗 `#share` 頂與 `#moreApps` 底、$320 迷思澄清、離線單檔 `offline.html` 與版本歷史。
+  - `improved`：全部 5 個數值欄位統一走 `CalculatorKit` 嚴格驗證與原子撤回（保留無效草稿與 `aria-invalid`／`role="alert"`、顯示 `—` 並停用 `#copySummary`／`#share`、不靜默夾緊或寫入 `localStorage`）；`#undoBtn` 補齊 44×44px 觸控尺寸；說明與免責年限同步為 2026–2027。
+  - `corrected`：修正舊版 IEEE-754 浮點 `round2` 捨入誤差（例如 `RND-608` 59.40h × 5w × 179.74m 少算 0.01h 致 `$372.55/hr` 短付 **`$3.73`**；`41.5h × $8.37/hr` 舊版 `$347.35` → 正確 **`$347.36`**），並依 `docs/LAW-SPEC.md` 改以 OTE 總額計提 12% SG（`superOnBase + superOnLoading === superEmployed` 守恆）。
+- **驗收結果**：
+  - `node tools/check-law-spec.mjs au-leave-loading --require-r0-verified`：PASS（`R0-VERIFIED`，5 spot checks，2 official URLs）
+  - `node tools/prepare-preview.mjs`：PASS（`Preview v003`，重建 `offline.html` 與 SW 預快取清單）
+  - `node --test tools/verify.mjs`：22/22 PASS（含 **1,263 組**三方對拍：1,189 完全一致、**74 組舊版缺陷修正**［61 組 SG 總額 1 分差 + 13 組浮點／複合差，最大 373 分］、0 regression、0 both-wrong、0 unresolved；儲存遷移／雙向回退演練與突變測試全過）
+  - `node tools/verify-calc-app.mjs au-leave-loading --require-law-spec --smoke`：PASS（11/11 Oracles、9/9 R230 probes、`stability-lint --strict` **0 error / 0 warn / 1 info**、`stability-smoke` **8/8 gates**）
+  - 桌機 `1280×800` 與手機 `390×844` 無頭 Edge 實拍＋`file://offline.html`：0 console errors、0 水平溢位、0 小按鈕（`smallBtns: []`）、頂列 44px、無效草稿撤回與 `?` 彈窗正常。
+  - **評審團 2.1 自評**：**94 / 100**（0 P0 / 0 P1；價值 95 / 視覺 93 / 互動 94 / 工程 95 / 合規 93）。

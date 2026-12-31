@@ -1,0 +1,761 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "au-leave-loading",
+  "cases": [
+    {
+      "id": "AU-LL-LAW-01-STD-4W-OTE",
+      "kind": "official-spot-check",
+      "origin": "official-example",
+      "ruleVersion": "au-fwa-sg-2026-2027",
+      "evaluationDate": "2026-07-01",
+      "sourceRefs": [
+        "S1:FWO-Annual-Leave",
+        "S2:ATO-SG-12pct-OTE",
+        "docs/LAW-SPEC.md#Case-1"
+      ],
+      "input": {
+        "payoutMode": "leave",
+        "inputMode": "balance",
+        "leaveEntitlement": "4w",
+        "loadingMode": "award175",
+        "superTreatment": "ote",
+        "weeklyHours": "40",
+        "hourlyRate": "25",
+        "balanceHours": "160",
+        "monthsWorked": "12",
+        "leaveTakenHours": "0"
+      },
+      "expected": {
+        "basePayCents": "400000",
+        "loadingPayCents": "70000",
+        "totalGrossCents": "470000",
+        "superEmployedCents": "56400",
+        "activeSuperCents": "56400",
+        "activeTotalWithSuperCents": "526400"
+      },
+      "derivation": [
+        "A$1,000/wk (40h x A$25/hr) x 4 weeks (160h) = A$4,000.00 base leave pay",
+        "17.5% loading: 4,000.00 x 0.175 = A$700.00 -> gross total A$4,700.00",
+        "Loading is OTE (default) -> 12% SG on A$4,700.00 = A$564.00 (480.00 base + 84.00 loading)"
+      ]
+    },
+    {
+      "id": "AU-LL-LAW-02-OT-EXEMPT",
+      "kind": "official-spot-check",
+      "origin": "official-example",
+      "ruleVersion": "au-fwa-sg-2026-2027",
+      "evaluationDate": "2026-07-01",
+      "sourceRefs": [
+        "S2:ATO-SG-12pct-OTE",
+        "docs/LAW-SPEC.md#Case-2"
+      ],
+      "input": {
+        "payoutMode": "leave",
+        "inputMode": "balance",
+        "leaveEntitlement": "4w",
+        "loadingMode": "award175",
+        "superTreatment": "overtime_exempt",
+        "weeklyHours": "40",
+        "hourlyRate": "25",
+        "balanceHours": "160",
+        "monthsWorked": "12",
+        "leaveTakenHours": "0"
+      },
+      "expected": {
+        "basePayCents": "400000",
+        "loadingPayCents": "70000",
+        "totalGrossCents": "470000",
+        "superOnBaseEmployedCents": "48000",
+        "superOnLoadingEmployedCents": "0",
+        "superEmployedCents": "48000",
+        "activeSuperCents": "48000"
+      },
+      "derivation": [
+        "Same A$4,000.00 base + A$700.00 loading = A$4,700.00 gross",
+        "Documented overtime-offset loading is excluded from OTE -> 12% SG on A$4,000.00 base only = A$480.00"
+      ]
+    },
+    {
+      "id": "AU-LL-LAW-03-SHIFTWORKER-5W",
+      "kind": "official-spot-check",
+      "origin": "official-example",
+      "ruleVersion": "au-fwa-sg-2026-2027",
+      "evaluationDate": "2026-07-01",
+      "sourceRefs": [
+        "S1:FWO-Annual-Leave",
+        "docs/LAW-SPEC.md#Case-3"
+      ],
+      "input": {
+        "payoutMode": "leave",
+        "inputMode": "tenure",
+        "leaveEntitlement": "5w",
+        "loadingMode": "award175",
+        "superTreatment": "ote",
+        "weeklyHours": "40",
+        "hourlyRate": "30",
+        "balanceHours": "160",
+        "monthsWorked": "12",
+        "leaveTakenHours": "0"
+      },
+      "expected": {
+        "weeksPerYear": "5",
+        "annualAccrualHoursCenti": "20000",
+        "effectiveHoursCenti": "20000",
+        "basePayCents": "600000",
+        "loadingPayCents": "105000",
+        "totalGrossCents": "705000",
+        "superEmployedCents": "84600"
+      },
+      "derivation": [
+        "Continuous shiftworker NES entitlement: 5 wks x 40h = 200.00h/yr",
+        "200h x A$30/hr (A$1,200/wk x 5 wks) = A$6,000.00 base",
+        "17.5% loading = A$1,050.00 -> gross total A$7,050.00; 12% SG = A$846.00"
+      ]
+    },
+    {
+      "id": "AU-LL-LAW-04-TWO-WEEKS-1500",
+      "kind": "official-spot-check",
+      "origin": "official-example",
+      "ruleVersion": "au-fwa-sg-2026-2027",
+      "evaluationDate": "2026-07-01",
+      "sourceRefs": [
+        "S1:FWO-Annual-Leave",
+        "docs/LAW-SPEC.md#Case-4"
+      ],
+      "input": {
+        "payoutMode": "leave",
+        "inputMode": "balance",
+        "leaveEntitlement": "4w",
+        "loadingMode": "award175",
+        "superTreatment": "ote",
+        "weeklyHours": "40",
+        "hourlyRate": "37.5",
+        "balanceHours": "80",
+        "monthsWorked": "12",
+        "leaveTakenHours": "0"
+      },
+      "expected": {
+        "basePayCents": "300000",
+        "loadingPayCents": "52500",
+        "totalGrossCents": "352500",
+        "superEmployedCents": "42300"
+      },
+      "derivation": [
+        "2 wks @ A$1,500/wk (40h x A$37.50/hr, 80h) = A$3,000.00 base",
+        "17.5% loading = A$525.00 -> total gross A$3,525.00; 12% SG = A$423.00"
+      ]
+    },
+    {
+      "id": "AU-LL-LAW-05-NO-LOADING-0PCT",
+      "kind": "official-spot-check",
+      "origin": "official-example",
+      "ruleVersion": "au-fwa-sg-2026-2027",
+      "evaluationDate": "2026-07-01",
+      "sourceRefs": [
+        "S2:ATO-SG-12pct-OTE",
+        "docs/LAW-SPEC.md#Case-5"
+      ],
+      "input": {
+        "payoutMode": "leave",
+        "inputMode": "balance",
+        "leaveEntitlement": "4w",
+        "loadingMode": "none",
+        "superTreatment": "ote",
+        "weeklyHours": "40",
+        "hourlyRate": "25",
+        "balanceHours": "160",
+        "monthsWorked": "12",
+        "leaveTakenHours": "0"
+      },
+      "expected": {
+        "loadingRateBps": "0",
+        "basePayCents": "400000",
+        "loadingPayCents": "0",
+        "totalGrossCents": "400000",
+        "superOnLoadingEmployedCents": "0",
+        "superEmployedCents": "48000"
+      },
+      "derivation": [
+        "0% loading -> base A$4,000.00, loading A$0.00, gross A$4,000.00",
+        "12% SG on A$4,000.00 = A$480.00"
+      ]
+    },
+    {
+      "id": "AU-LL-REG-06-DEFAULT-38H-76H-35",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "au-fwa-sg-2026-2027",
+      "sourceRefs": [
+        "au-leave-loading/tools/verify.mjs"
+      ],
+      "input": {
+        "payoutMode": "leave",
+        "inputMode": "balance",
+        "leaveEntitlement": "4w",
+        "loadingMode": "award175",
+        "superTreatment": "ote",
+        "weeklyHours": "38",
+        "hourlyRate": "35",
+        "balanceHours": "76",
+        "monthsWorked": "12",
+        "leaveTakenHours": "0"
+      },
+      "expected": {
+        "annualAccrualHoursCenti": "15200",
+        "effectiveHoursCenti": "7600",
+        "equivalentDaysCenti": "1000",
+        "equivalentWeeksCenti": "200",
+        "basePayCents": "266000",
+        "loadingPayCents": "46550",
+        "totalGrossCents": "312550",
+        "superOnBaseEmployedCents": "31920",
+        "superOnLoadingEmployedCents": "5586",
+        "activeSuperCents": "37506",
+        "activeTotalWithSuperCents": "350056"
+      },
+      "derivation": [
+        "Standard 38h/wk x 4 wks = 152.00h/yr annual accrual",
+        "76h (10 days / 2 wks) x A$35/hr = A$2,660.00 base + A$465.50 loading = A$3,125.50 gross",
+        "12% SG on A$3,125.50 = A$375.06 (A$319.20 base + A$55.86 loading) -> total package A$3,500.56"
+      ]
+    },
+    {
+      "id": "AU-LL-REG-07-TERMINATION-S90-2",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "au-fwa-sg-2026-2027",
+      "sourceRefs": [
+        "FWA-s90(2)",
+        "ATO-SGR-2009/2",
+        "au-leave-loading/tools/verify.mjs"
+      ],
+      "input": {
+        "payoutMode": "termination",
+        "inputMode": "balance",
+        "leaveEntitlement": "4w",
+        "loadingMode": "award175",
+        "superTreatment": "ote",
+        "weeklyHours": "38",
+        "hourlyRate": "35",
+        "balanceHours": "76",
+        "monthsWorked": "12",
+        "leaveTakenHours": "0"
+      },
+      "expected": {
+        "basePayCents": "266000",
+        "loadingPayCents": "46550",
+        "totalGrossCents": "312550",
+        "activeSuperCents": "0",
+        "activeSuperOnBaseCents": "0",
+        "activeSuperOnLoadingCents": "0",
+        "activeTotalWithSuperCents": "312550",
+        "superDifferenceCents": "37506"
+      },
+      "derivation": [
+        "Under FWA s.90(2), termination unused leave still receives 17.5% loading (A$3,125.50 gross)",
+        "Under ATO SGR 2009/2, termination lump-sum leave is non-OTE -> active super A$0.00, difference vs employed A$375.06"
+      ]
+    },
+    {
+      "id": "AU-LL-REG-08-SHIFT-6M-TAKEN-19H",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "au-fwa-sg-2026-2027",
+      "sourceRefs": [
+        "FWA-s87-Shiftworker",
+        "au-leave-loading/tools/verify.mjs"
+      ],
+      "input": {
+        "payoutMode": "leave",
+        "inputMode": "tenure",
+        "leaveEntitlement": "5w",
+        "loadingMode": "award175",
+        "superTreatment": "ote",
+        "weeklyHours": "38",
+        "hourlyRate": "40",
+        "balanceHours": "76",
+        "monthsWorked": "6",
+        "leaveTakenHours": "19"
+      },
+      "expected": {
+        "annualAccrualHoursCenti": "19000",
+        "accruedHoursGrossCenti": "9500",
+        "netAccruedHoursCenti": "7600",
+        "effectiveHoursCenti": "7600",
+        "basePayCents": "304000",
+        "loadingPayCents": "53200",
+        "totalGrossCents": "357200",
+        "activeSuperCents": "42864"
+      },
+      "derivation": [
+        "38h x 5 wks = 190.00h/yr; 6 months = 95.00h gross; minus 19.00h taken = 76.00h net",
+        "76h x A$40/hr = A$3,040.00 base + A$532.00 loading = A$3,572.00 gross; 12% SG = A$428.64"
+      ]
+    },
+    {
+      "id": "AU-LL-REG-09-ZERO-FLOOR-GUARD",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "au-fwa-sg-2026-2027",
+      "sourceRefs": [
+        "au-leave-loading/tools/verify.mjs"
+      ],
+      "input": {
+        "payoutMode": "leave",
+        "inputMode": "tenure",
+        "leaveEntitlement": "4w",
+        "loadingMode": "award175",
+        "superTreatment": "ote",
+        "weeklyHours": "38",
+        "hourlyRate": "35",
+        "balanceHours": "0",
+        "monthsWorked": "0",
+        "leaveTakenHours": "50"
+      },
+      "expected": {
+        "accruedHoursGrossCenti": "0",
+        "netAccruedHoursCenti": "0",
+        "effectiveHoursCenti": "0",
+        "basePayCents": "0",
+        "loadingPayCents": "0",
+        "totalGrossCents": "0",
+        "activeSuperCents": "0"
+      },
+      "derivation": [
+        "0 months accrued = 0h; 0 - 50 clamped to floor 0h -> all pay and SG components equal A$0.00"
+      ]
+    },
+    {
+      "id": "AU-LL-REG-10-TAX-AU-LAW-38H-40",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "au-fwa-sg-2026-2027",
+      "sourceRefs": [
+        "tax-AU-law/summary.json",
+        "S1:FWO-Annual-Leave",
+        "S2:ATO-SG-12pct-OTE"
+      ],
+      "input": {
+        "payoutMode": "leave",
+        "inputMode": "balance",
+        "leaveEntitlement": "4w",
+        "loadingMode": "award175",
+        "superTreatment": "ote",
+        "weeklyHours": "38",
+        "hourlyRate": "40",
+        "balanceHours": "38",
+        "monthsWorked": "12",
+        "leaveTakenHours": "0"
+      },
+      "expected": {
+        "basePayCents": "152000",
+        "loadingPayCents": "26600",
+        "totalGrossCents": "178600",
+        "superEmployedCents": "21432",
+        "superOnBaseEmployedCents": "18240",
+        "superOnLoadingEmployedCents": "3192",
+        "activeTotalWithSuperCents": "200032"
+      },
+      "derivation": [
+        "38h x A$40/hr = A$1,520.00 base + 17.5% loading A$266.00 = A$1,786.00 gross",
+        "12% SG on total OTE A$1,786.00 = A$214.32 (base A$182.40 + loading A$31.92)"
+      ]
+    },
+    {
+      "id": "AU-LL-BUG-11-FLOAT-HALF-UP-AND-SG-TOTAL",
+      "kind": "rounding-edge",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "au-fwa-sg-2026-2027",
+      "sourceRefs": [
+        "docs/LAW-SPEC.md#3.3",
+        "S2:ATO-SG-12pct-OTE"
+      ],
+      "input": {
+        "payoutMode": "leave",
+        "inputMode": "balance",
+        "leaveEntitlement": "4w",
+        "loadingMode": "award175",
+        "superTreatment": "ote",
+        "weeklyHours": "38",
+        "hourlyRate": "8.37",
+        "balanceHours": "41.5",
+        "monthsWorked": "12",
+        "leaveTakenHours": "0"
+      },
+      "expected": {
+        "basePayCents": "34736",
+        "loadingPayCents": "6079",
+        "totalGrossCents": "40815",
+        "superOnBaseEmployedCents": "4168",
+        "superOnLoadingEmployedCents": "730",
+        "superEmployedCents": "4898",
+        "activeSuperCents": "4898"
+      },
+      "derivation": [
+        "Exact 41.5 x 8.37 = 347.355 -> HALF_UP = A$347.36 (34736c; fixes legacy IEEE-754 float 347.35499999999996 -> 347.35 bug)",
+        "Exact 347.36 x 0.175 = 60.788 -> HALF_UP = A$60.79 (6079c); gross total = A$408.15 (40815c)",
+        "Exact 12% SG on total OTE per LAW-SPEC: 408.15 x 0.12 = 48.978 -> HALF_UP = A$48.98 (4898c)",
+        "Base SG component: 347.36 x 0.12 = 41.6832 -> A$41.68 (4168c); reconciled loading SG share: 4898 - 4168 = 730c (conserves sum)"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "AU-LL-AMOUNT-001: AUD hours/rate/balance accept up to 2 decimal places without comma grouping or signs",
+      "digits": 2,
+      "decimal": ".",
+      "allowGrouping": false,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "200000",
+      "grouped": [
+        "1,000",
+        null
+      ],
+      "extra": [
+        [
+          "35",
+          3500
+        ],
+        [
+          "35.5",
+          3550
+        ],
+        [
+          "17.5",
+          1750
+        ],
+        [
+          "1.005",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "2000",
+          200000
+        ],
+        [
+          "2000.01",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "hourlyRateField": {
+        "basis": "AU-LL-FIELD-RATE-001: Invalid hourlyRate retracts totalGrossCents cleanly and recovers",
+        "field": "hourlyRate",
+        "outputId": "totalGrossCents",
+        "valid": [
+          "35",
+          312550
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "0",
+            null
+          ],
+          [
+            "0.99",
+            null
+          ],
+          [
+            "-10",
+            null
+          ],
+          [
+            "35.125",
+            null
+          ],
+          [
+            "500.01",
+            null
+          ],
+          [
+            "1",
+            8930
+          ],
+          [
+            "35",
+            312550
+          ]
+        ]
+      },
+      "weeklyHoursField": {
+        "basis": "AU-LL-FIELD-WEEKLY-001: Zero/out-of-range weeklyHours retracts equivalentDaysCenti cleanly (P2-001)",
+        "field": "weeklyHours",
+        "outputId": "equivalentDaysCenti",
+        "valid": [
+          "38",
+          1000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "0",
+            null
+          ],
+          [
+            "0.99",
+            null
+          ],
+          [
+            "-2",
+            null
+          ],
+          [
+            "60.01",
+            null
+          ],
+          [
+            "38.125",
+            null
+          ],
+          [
+            "19",
+            2000
+          ],
+          [
+            "38",
+            1000
+          ]
+        ]
+      },
+      "balanceHoursField": {
+        "basis": "AU-LL-FIELD-BALANCE-001: Invalid balanceHours retracts totalGrossCents cleanly and allows zero",
+        "field": "balanceHours",
+        "outputId": "totalGrossCents",
+        "valid": [
+          "76",
+          312550
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "76.001",
+            null
+          ],
+          [
+            "2000.01",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "76",
+            312550
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "weeklyHoursMinBoundary": {
+        "basis": "AU-LL-BND-WEEKLY-MIN: Ordinary weekly hours lower boundary at 1.00h",
+        "field": "weeklyHours",
+        "outputId": "equivalentWeeksCenti",
+        "before": [
+          {
+            "weeklyHours": "0.99",
+            "balanceHours": "38"
+          },
+          null
+        ],
+        "at": [
+          {
+            "weeklyHours": "1",
+            "balanceHours": "38"
+          },
+          3800
+        ],
+        "after": [
+          {
+            "weeklyHours": "1.01",
+            "balanceHours": "38"
+          },
+          3762
+        ]
+      },
+      "loadingOteSuperBoundary": {
+        "basis": "AU-LL-BND-OTE-SG: Toggle 0% loading vs 17.5% OTE vs overtime-offset SG",
+        "field": "loadingMode",
+        "outputId": "activeSuperCents",
+        "before": [
+          {
+            "payoutMode": "leave",
+            "superTreatment": "ote",
+            "loadingMode": "none",
+            "balanceHours": "160",
+            "weeklyHours": "40",
+            "hourlyRate": "25"
+          },
+          48000
+        ],
+        "at": [
+          {
+            "payoutMode": "leave",
+            "superTreatment": "ote",
+            "loadingMode": "award175",
+            "balanceHours": "160",
+            "weeklyHours": "40",
+            "hourlyRate": "25"
+          },
+          56400
+        ],
+        "after": [
+          {
+            "payoutMode": "leave",
+            "superTreatment": "overtime_exempt",
+            "loadingMode": "award175",
+            "balanceHours": "160",
+            "weeklyHours": "40",
+            "hourlyRate": "25"
+          },
+          48000
+        ]
+      },
+      "terminationSuperBoundary": {
+        "basis": "AU-LL-BND-TERM-SG: FWA s.90(2) termination lump-sum excludes 12% SG",
+        "field": "payoutMode",
+        "outputId": "activeSuperCents",
+        "before": [
+          {
+            "payoutMode": "leave",
+            "balanceHours": "76",
+            "weeklyHours": "38",
+            "hourlyRate": "35"
+          },
+          37506
+        ],
+        "at": [
+          {
+            "payoutMode": "termination",
+            "balanceHours": "76",
+            "weeklyHours": "38",
+            "hourlyRate": "35"
+          },
+          0
+        ],
+        "after": [
+          {
+            "payoutMode": "termination",
+            "inputMode": "tenure",
+            "leaveEntitlement": "5w",
+            "monthsWorked": "12",
+            "leaveTakenHours": "0",
+            "weeklyHours": "38",
+            "hourlyRate": "35"
+          },
+          0
+        ]
+      },
+      "tenureNetFloorBoundary": {
+        "basis": "AU-LL-BND-TENURE-FLOOR: Net accrued leave floors at 0.00h when taken >= accrued",
+        "field": "leaveTakenHours",
+        "outputId": "netAccruedHoursCenti",
+        "before": [
+          {
+            "inputMode": "tenure",
+            "leaveEntitlement": "4w",
+            "weeklyHours": "38",
+            "monthsWorked": "12",
+            "leaveTakenHours": "151"
+          },
+          100
+        ],
+        "at": [
+          {
+            "inputMode": "tenure",
+            "leaveEntitlement": "4w",
+            "weeklyHours": "38",
+            "monthsWorked": "12",
+            "leaveTakenHours": "152"
+          },
+          0
+        ],
+        "after": [
+          {
+            "inputMode": "tenure",
+            "leaveEntitlement": "4w",
+            "weeklyHours": "38",
+            "monthsWorked": "12",
+            "leaveTakenHours": "153"
+          },
+          0
+        ]
+      }
+    },
+    "effectiveDenominators": {
+      "equivalentWeeksDenominator": {
+        "basis": "AU-LL-EFFDENOM-WEEKLY: Ordinary weekly hours denominator must stay >= 1.00 without silently substituting 1",
+        "outputId": "equivalentWeeksCenti",
+        "unit": 1,
+        "scenarios": {
+          "normal": {
+            "input": {
+              "weeklyHours": "38",
+              "balanceHours": "76"
+            },
+            "denominator": 38,
+            "result": 200
+          },
+          "last": {
+            "input": {
+              "weeklyHours": "1",
+              "balanceHours": "5"
+            },
+            "denominator": 1,
+            "result": 500
+          },
+          "zero": {
+            "input": {
+              "weeklyHours": "0",
+              "balanceHours": "76"
+            },
+            "denominator": 0
+          },
+          "excess": {
+            "input": {
+              "weeklyHours": "-5",
+              "balanceHours": "76"
+            },
+            "denominator": -5
+          },
+          "shortened": {
+            "input": {
+              "weeklyHours": "0",
+              "balanceHours": "38"
+            },
+            "denominator": 0
+          },
+          "zeroNumerator": {
+            "input": {
+              "weeklyHours": "38",
+              "balanceHours": "0"
+            },
+            "denominator": 38,
+            "result": 0
+          }
+        }
+      }
+    }
+  }
+}

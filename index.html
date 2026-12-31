@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-region="AU" lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
   <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
@@ -39,10 +41,11 @@
         </span>
       </div>
       <div class="top-actions">
-        <select id="language" aria-label="Language"></select>
         <button id="help" type="button" aria-label="Help &amp; Rules" aria-haspopup="dialog">?</button>
       </div>
     </header>
+
+    <div id="lawReviewNotice" class="law-review-banner" role="status" hidden></div>
 
     <section class="card hero-card" aria-live="polite">
       <div class="hero-head">
@@ -53,6 +56,7 @@
         <output id="heroGrossValue" dir="ltr">$0.00</output>
         <span id="heroHoursSummary" class="sub-metric num">76.0 hrs · 10.0 days (2.0 wks)</span>
       </div>
+      <p id="retractNotice" class="retract-notice" role="status" hidden></p>
       <div class="hero-foot">
         <span id="heroSuperLine" class="muted num"></span>
         <span id="accrualRateNote" class="muted num"></span>
@@ -215,6 +219,7 @@
       <h2 id="guide" data-text="help">Help &amp; Rules</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
+    <select hidden id="language" aria-label="Language"></select>
 
     <button id="share" type="button" class="btn-share">
       <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
@@ -222,7 +227,7 @@
     </button>
 
     <section class="help-section">
-      <h3 data-text="rulesHeading">2025–2026 Official Constants &amp; $320 / OTE Rules</h3>
+      <h3 data-text="rulesHeading">2026–2027 Official Constants &amp; $320 / OTE Rules</h3>
       <ul class="rules-list">
         <li data-text="rulesList1"></li>
         <li data-text="rulesList2"></li>

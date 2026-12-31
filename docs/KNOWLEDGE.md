@@ -30,11 +30,13 @@
 ## ⭐ 第三層：核心決策與踩坑解法（按重要度排序）
 
 ### 關鍵決策（為何這樣做）
+- 2027-01-01｜同位取代為 `calculator-kit` v1.1.0 單倉自足引擎（`calc-kit.js` + `calc-descriptor.js`）｜徹底消除 JS 二進位浮點捨入誤差、對齊 `docs/LAW-SPEC.md` 總額 OTE 12% SG 算法並導入 `LAW_META`／`reviewDue`（2027-06-01）與全 5 數值欄位原子撤回｜舊版 `Math.round((n + EPSILON) * 100) / 100` 會在 `41.5 × 8.37` 與 `59.40 × 5 × 179.74 / 12` 等 `.xx5` 邊界少算，且無效草稿若靜默夾緊會誤導使用者。
 - 2026-12-27｜提供「Direct leave balance (hrs)」與「Estimate from tenure (NES)」雙輸入模式｜同時照顧「已從薪資單看見確切時數」與「想依週工時與在職月數推算 4 週／5 週累積」的使用者｜只做單一輸入模式會漏掉一半使用場景。
 - 2026-12-27｜採純英文（`en`）UI＋18 語系公開目錄名稱｜依第二期產線 (A) 類規格先聚焦精準法規英文術語與快速穩定上線｜Beta 期先不上全 18 語系 UI，待日後轉正可視需求擴充。
 
 ### 踩坑與解法（防重踩）
-- （目前無）
+- 2027-01-01｜`au-leave-loading` 舊版 `calc.js` IEEE-754 誤差與 SG 拆分捨入｜`round2(41.5 * 8.37)` 舊版得 `347.35`（正解 `347.36`）；`RND-608` 舊版年資累積少算 0.01h 致 `$372.55/hr` 少付 `$3.73`；SG 分別四捨五入再加總在 61 組測試案與 `LAW-SPEC.md` OTE 總額計提相差 1 分。改由 `calculator-kit` BigInt 精確 `HALF_UP` 運算，並以 `superOnLoading = superEmployed - superOnBase` 確保分項加總守恆。
+- 2027-01-01｜`stability-lint` R130/R196 檢查要求 `LAW_META` 字面物件鍵與 `reviewDue` 出現至少 2 次，以及 `tools/calculator-kit/runtime/validate.mjs` 位於編譯後 `runtime/` 而非 `schema/`。
 
 ### 🚫 故意不做／已否決方案（Anti-Patterns）
 - 2026-12-27｜不內建過時的「$320 免稅額減免」算式｜避免誤導使用者低估應稅所得，改於「？」說明明確釐清現行法規。
